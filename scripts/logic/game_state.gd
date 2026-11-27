@@ -1,0 +1,218 @@
+## Estado completo de una partida: tablero, bandeja y si ha terminado.
+##
+## Es el único punto de entrada para jugar: las vistas nunca modifican el
+## tablero directamente, sino que llaman a place_from_tray(). Cuando algo
+## cambia, GameState emite una señal y quien esté conectado (las vistas) se
+## entera y se actualiza.
+##
+## Una señal es un aviso: "ha pasado esto". Quien quiera enterarse se conecta
+## con señal.connect(función) y esa función se ejecuta cada vez que se emite.
+class_name GameState
+extends RefCounted
+
+## El tablero ha cambiado (pieza colocada, líneas eliminadas o partida nueva).
+signal board_changed
+## Se han eliminado filas y/o columnas. Se emite antes que board_changed.
+signal lines_cleared(rows: Array[int], cols: Array[int])
+## La bandeja ha cambiado (pieza usada o tanda nueva).
+signal tray_changed
+## Se ha colocado una pieza. "result" es un Dictionary con todo lo que ha
+## pasado, para que nadie tenga que recalcularlo:
+##   cells_placed, rows, cols, cells_cleared, board_empty, points, streak
+##   cleared: lista de {"cell": Vector2i, "family": int} con las celdas
+##            eliminadas y su color (el tablero ya está vacío ahí).
+signal placed(result: Dictionary)
+## Ha cambiado la puntuación, el récord o la racha.
+signal score_changed(score: int, best: int, streak: int)
+## Ninguna pieza de la bandeja cabe: la partida ha terminado.
+signal game_over(score: int, best: int, is_new_best: bool)
+
+## Se ha terminado de procesar una colocación: tablero, puntuación y bandeja ya
+## están al día y la comprobación de fin de partida hecha. Es el momento seguro
+## para guardar (la señal "placed" se emite antes de vaciar el hueco de la bandeja).
+signal turn_finished
+
+## Versión del formato de guardado. Si algún día cambia el formato, se sube y
+## las partidas antiguas se descartan limpiamente en vez de fallar.
+const SAVE_VERSION: int = 1
+
+## Número de huecos de la bandeja.
+const TRAY_SIZE: int = 3
+
+var board: BoardModel = BoardModel.new()
+
+## Puntos, racha y récord.
+var score: ScoreModel = ScoreModel.new()
+
+## Ids de las piezas de la bandeja; "" indica un hueco ya usado.
+var tray: Array[String] = []
+
+## true cuando la partida ha terminado.
+var is_over: bool = false
+
+var generator: PieceGenerator
+
+
+## Se le puede pasar un generador propio (los tests lo usan para controlar
+## qué piezas salen). Si no, se crea uno aleatorio.
+func _init(p_generator: PieceGenerator = null) -> void:
+	generator = p_generator if p_generator != null else PieceGenerator.new()
+	tray.resize(TRAY_SIZE)
+	tray.fill("")
+
+
+## Empieza una partida: tablero vacío y tanda nueva.
+func new_game() -> void:
+	board.clear()
+	score.new_game()
+	is_over = false
+	board_changed.emit()
+	_emit_score()
+	_refill_tray()
+
+
+## Devuelve la pieza del hueco "slot" (0, 1 o 2), o null si está vacío.
+func tray_piece(slot: int) -> PieceShape:
+	if tray[slot].is_empty():
+		return null
+	return PieceCatalog.by_id(tray[slot])
+
+
+## Intenta colocar la pieza del hueco "slot" con su esquina superior
+## izquierda en la celda "origin". Devuelve true si se ha colocado.
+##
+## Si se coloca: elimina las líneas completas, vacía el hueco, repone la
+## bandeja si se han usado las 3 piezas y comprueba si la partida ha terminado.
+func place_from_tray(slot: int, origin: Vector2i) -> bool:
+	if is_over or slot < 0 or slot >= TRAY_SIZE:
+		return false
+	var piece := tray_piece(slot)
+	if piece == null or not board.can_place(piece, origin):
+		return false
+
+	board.place(piece, origin)
+	var lines := board.find_full_lines()
+	var rows: Array[int] = lines["rows"]
+	var cols: Array[int] = lines["cols"]
+	var cells_cleared: int = 0
+	# Antes de vaciar, apuntamos qué celdas se van a eliminar y de qué color
+	# eran, para que las animaciones puedan dibujarlas desapareciendo.
+	var cleared: Array[Dictionary] = []
+	for cell in board.cells_in_lines(rows, cols):
+		cleared.append({"cell": cell, "family": board.get_cell(cell.x, cell.y)})
+	if not rows.is_empty() or not cols.is_empty():
+		cells_cleared = board.clear_lines(rows, cols)
+		lines_cleared.emit(rows, cols)
+	board_changed.emit()
+
+	var line_count: int = rows.size() + cols.size()
+	var points: int = score.register_placement(piece.cell_count(), cells_cleared, line_count, board.is_empty())
+	placed.emit({
+		"cells_placed": piece.cell_count(),
+		"rows": rows,
+		"cols": cols,
+		"cells_cleared": cells_cleared,
+		"cleared": cleared,
+		"board_empty": line_count > 0 and board.is_empty(),
+		"points": points,
+		"streak": score.streak,
+	})
+	_emit_score()
+
+	tray[slot] = ""
+	if tray.all(func(id: String) -> bool: return id.is_empty()):
+		_refill_tray()
+	else:
+		tray_changed.emit()
+		check_game_over()
+	turn_finished.emit()
+	return true
+
+
+## Comprueba si alguna pieza de la bandeja cabe. Si ninguna cabe, termina la
+## partida y emite game_over. Devuelve true si la partida ha terminado.
+func check_game_over() -> bool:
+	if is_over:
+		return true
+	for slot in TRAY_SIZE:
+		var piece := tray_piece(slot)
+		if piece != null and board.fits_anywhere(piece):
+			return false
+	is_over = true
+	game_over.emit(score.score, score.best, score.is_new_best())
+	return true
+
+
+## Convierte la partida en un diccionario de datos simples (números y textos)
+## que se puede escribir como JSON. No incluye el estilo (no es del juego, lo
+## añade SaveService) ni el récord (es del perfil).
+func to_dict() -> Dictionary:
+	var data: Dictionary = {
+		"version": SAVE_VERSION,
+		"board": board.cells.duplicate(),
+		"tray": tray.duplicate(),
+	}
+	data.merge(score.to_dict())
+	return data
+
+
+## Restaura la partida desde un diccionario (normalmente leído de un JSON).
+## Valida todo ANTES de tocar nada: si algo no cuadra devuelve false y la
+## partida queda exactamente como estaba. Una partida restaurada nunca está
+## terminada (las terminadas no se guardan).
+func from_dict(data: Dictionary) -> bool:
+	if ScoreModel.parse_count(data.get("version")) != SAVE_VERSION:
+		return false
+
+	# Tablero: 64 celdas con valores de 0 (vacía) a 7 (familia de color).
+	var raw_cells: Variant = data.get("board")
+	if typeof(raw_cells) != TYPE_ARRAY or raw_cells.size() != BoardModel.SIZE * BoardModel.SIZE:
+		return false
+	var new_cells: Array[int] = []
+	for raw in raw_cells:
+		var value: int = ScoreModel.parse_count(raw)
+		if value < 0 or value > PieceCatalog.FAMILY_COUNT:
+			return false
+		new_cells.append(value)
+
+	# Bandeja: 3 huecos, cada uno vacío ("") o con el id de una pieza real.
+	# Con los 3 vacíos la partida quedaría bloqueada (se repone al usar la
+	# última pieza), así que tampoco se acepta.
+	var raw_tray: Variant = data.get("tray")
+	if typeof(raw_tray) != TYPE_ARRAY or raw_tray.size() != TRAY_SIZE:
+		return false
+	var new_tray: Array[String] = []
+	for raw in raw_tray:
+		if typeof(raw) != TYPE_STRING:
+			return false
+		if not raw.is_empty() and not PieceCatalog.has_piece(raw):
+			return false
+		new_tray.append(raw)
+	if new_tray.all(func(id: String) -> bool: return id.is_empty()):
+		return false
+
+	# La puntuación es lo último que se valida porque, si es válida, se aplica
+	# en el acto; así no queda nada a medias.
+	if not score.from_dict(data):
+		return false
+
+	board.cells = new_cells
+	tray.assign(new_tray)
+	is_over = false
+	board_changed.emit()
+	tray_changed.emit()
+	_emit_score()
+	return true
+
+
+func _emit_score() -> void:
+	score_changed.emit(score.score, score.best, score.streak)
+
+
+## Llena los 3 huecos con una tanda nueva y comprueba si alguna cabe.
+func _refill_tray() -> void:
+	var batch := generator.next_batch(board.fill_ratio())
+	for slot in TRAY_SIZE:
+		tray[slot] = batch[slot]
+	tray_changed.emit()
+	check_game_over()

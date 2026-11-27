@@ -1,0 +1,170 @@
+## Controlador de la pantalla de juego: conecta la lógica con las vistas.
+##
+## Va en el nodo raíz de game.tscn. Crea el GameState, se lo pasa a las
+## vistas y conecta las señales:
+##   - GameState avisa de cambios  -> las vistas se repintan.
+##   - La bandeja avisa de un soltar -> se pide a GameState que coloque.
+##   - Si una colocación vacía el tablero -> StyleManager cambia de estilo.
+## Así ni la lógica conoce a las vistas ni las vistas cambian las reglas.
+class_name GameController
+extends Control
+
+## El jugador quiere volver al menú (desde la pausa o el fin de partida).
+## Quien instancia esta pantalla (main.gd) se suscribe y hace el cambio.
+signal menu_requested
+
+## Margen mínimo alrededor del contenido (igual que en game.tscn).
+const BASE_MARGIN: int = 24
+
+# @onready: la variable se rellena justo antes de _ready(), cuando los nodos
+# hijos ya existen. "$Ruta/Al/Nodo" busca un nodo hijo por su ruta.
+@onready var board_view: BoardView = $Margin/Layout/BoardArea/BoardView
+@onready var tray_view: TrayView = $Margin/Layout/TrayArea/TrayView
+@onready var hud_view: HudView = $Margin/Layout/HudArea/Hud
+@onready var effects_layer: EffectsLayer = $EffectsLayer
+@onready var transition: StyleTransition = $TransitionLayer
+@onready var game_over_layer: Control = $GameOverLayer
+@onready var play_again_button: Button = $GameOverLayer/Center/Box/PlayAgainButton
+@onready var final_score_label: Label = %FinalScoreLabel
+@onready var final_best_label: Label = %FinalBestLabel
+@onready var new_best_label: Label = %NewBestLabel
+@onready var game_over_menu_button: Button = %MenuButton
+@onready var pause_button: Button = %PauseButton
+@onready var pause_layer: Control = %PauseLayer
+@onready var resume_button: Button = %ResumeButton
+@onready var exit_button: Button = %ExitButton
+
+## Récord con el que empieza la sesión. Lo fija quien crea la pantalla (antes
+## de añadirla al árbol) para que el récord sobreviva entre partidas.
+var initial_best: int = 0
+
+## true = al abrir la pantalla se restaura la partida guardada ("Continuar").
+## false = partida nueva ("Jugar"). Lo fija main.gd antes de añadirla al árbol.
+var resume_saved: bool = false
+
+var state: GameState
+
+
+func _ready() -> void:
+	state = GameState.new()
+	state.score.best = initial_best
+	# SaveService vigila la partida: la guarda tras cada colocación y la borra
+	# al terminar.
+	SaveService.attach(state)
+
+	board_view.board = state.board
+	tray_view.state = state
+	tray_view.board_view = board_view
+	# Al soltar una pieza, la bandeja llama directamente a place_from_tray.
+	# Si devuelve false (jugada inválida), la bandeja devuelve la pieza a su hueco.
+	tray_view.place_piece = state.place_from_tray
+	effects_layer.board_view = board_view
+
+	state.board_changed.connect(board_view.queue_redraw)
+	# Al cambiar el tablero, la bandeja revisa qué piezas caben (atenuado).
+	state.board_changed.connect(tray_view.refresh)
+	state.tray_changed.connect(tray_view.refresh)
+	state.score_changed.connect(hud_view.show_score)
+	state.placed.connect(effects_layer.play_placement)
+	# Esta conexión va después de la de los efectos: así los efectos de la
+	# colocación se crean con los colores del estilo que había.
+	state.placed.connect(_on_placed)
+	state.game_over.connect(_on_game_over)
+	# El tamaño de las piezas de la bandeja depende del tamaño del tablero.
+	board_view.resized.connect(tray_view.refresh)
+	play_again_button.pressed.connect(start_new_game)
+	game_over_menu_button.pressed.connect(_on_menu_pressed)
+	pause_button.pressed.connect(pause_game)
+	resume_button.pressed.connect(resume_game)
+	exit_button.pressed.connect(_on_menu_pressed)
+	# Cuando un estilo se desbloquea por primera vez, se avisa con un texto.
+	StyleManager.style_unlocked.connect(effects_layer.show_new_style)
+
+	if resume_saved and SaveService.load_game(state):
+		# Partida restaurada: la bandeja se vuelve a activar y no se toca nada más.
+		tray_view.enabled = true
+	else:
+		# Sin partida guardada (o dañada): se empieza una nueva.
+		start_new_game()
+
+
+## Si la pantalla se cierra estando en pausa, hay que reanudar el árbol:
+## la pausa es global y el menú no debe heredarla.
+func _exit_tree() -> void:
+	if get_tree() != null:
+		get_tree().paused = false
+	SaveService.detach()
+
+
+func start_new_game() -> void:
+	game_over_layer.hide()
+	tray_view.enabled = true
+	# Empezar de cero descarta la partida guardada ("Jugar").
+	SaveService.delete_game()
+	# Cada partida empieza con el estilo elegido en el menú (aunque la
+	# anterior hubiera cambiado de estilo al vaciar el tablero).
+	StyleManager.apply_selected()
+	state.new_game()
+
+
+## Detiene la partida y muestra el menú de pausa.
+func pause_game() -> void:
+	# paused = true congela todos los nodos salvo los de proceso "Always"
+	# (la capa de pausa), de modo que ni se arrastran piezas ni corren tweens.
+	get_tree().paused = true
+	pause_layer.show()
+
+
+func resume_game() -> void:
+	pause_layer.hide()
+	get_tree().paused = false
+
+
+func _on_menu_pressed() -> void:
+	# Al salir al menú se guarda la partida (si no ha terminado) para "Continuar".
+	SaveService.save_game(state)
+	get_tree().paused = false
+	menu_requested.emit()
+
+
+## Una colocación ha dejado el tablero vacío: cambio de estilo con transición.
+func _on_placed(result: Dictionary) -> void:
+	if not result["board_empty"]:
+		return
+	transition.capture()           # foto de lo que se ve ahora...
+	StyleManager.advance_style()   # ...cambia el estilo (y desbloquea)...
+	transition.play()              # ...y la foto se desvanece sobre el nuevo.
+
+
+func _on_game_over(score: int, best: int, is_new_best: bool) -> void:
+	tray_view.enabled = false
+	final_score_label.text = str(score)
+	final_best_label.text = "Récord: %d" % best
+	new_best_label.visible = is_new_best
+	game_over_layer.show()
+
+
+## Botón atrás de Android (o Esc en el PC). Devuelve true si lo gestiona:
+##   - fin de partida -> vuelve al menú
+##   - pausa abierta  -> la cierra y la partida sigue
+##   - partida        -> abre la pausa (la app no se cierra)
+func handle_back() -> bool:
+	if game_over_layer.visible:
+		_on_menu_pressed()
+	elif pause_layer.visible:
+		resume_game()
+	else:
+		pause_game()
+	return true
+
+
+## Aparta el marcador, el tablero y la bandeja del notch y las esquinas
+## redondeadas. Los márgenes base de game.tscn (24 px) son un mínimo: solo
+## crecen si la zona segura lo exige. El fondo no se toca. insets =
+## (izquierda, arriba, derecha, abajo) en px. Lo llama main.gd.
+func apply_safe_insets(insets: Vector4) -> void:
+	var margin: MarginContainer = $Margin
+	margin.add_theme_constant_override("margin_left", maxi(BASE_MARGIN, ceili(insets.x)))
+	margin.add_theme_constant_override("margin_top", maxi(BASE_MARGIN, ceili(insets.y)))
+	margin.add_theme_constant_override("margin_right", maxi(BASE_MARGIN, ceili(insets.z)))
+	margin.add_theme_constant_override("margin_bottom", maxi(BASE_MARGIN, ceili(insets.w)))

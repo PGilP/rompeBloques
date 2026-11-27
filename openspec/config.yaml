@@ -1,0 +1,28 @@
+schema: spec-driven
+
+context: |
+  Language: es
+  All artifacts must be written in es.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+
+  Proyecto: RompeBloques, puzzle de bloques para móvil (proyecto personal para aprender).
+  Cuadrícula 8x8, bandeja de 3 piezas sin rotación, se eliminan filas y columnas completas,
+  modo infinito por puntos. Los estilos artísticos cambian al vaciar el tablero.
+  Documento de diseño inicial: DISENO.md (la fuente de verdad son openspec/specs).
+
+  Stack: Godot 4.x estable (edición estándar, GDScript, no .NET). Destino: Android, vertical.
+  Sin plugins ni assets externos: los gráficos se dibujan por código.
+
+  Convenciones:
+  - El autor no tiene experiencia previa con Godot: código comentado en español,
+    explicando el porqué de cada nodo, señal y script.
+  - GDScript con tipado estático (var x: int, func f() -> void).
+  - Lógica del juego separada de la presentación: la lógica vive en clases RefCounted
+    sin nodos (scripts/logic/), testeables sin abrir escenas.
+  - Tests propios ejecutados en modo headless (tests/run_tests.gd), sin plugins.
+  - Estructura: scenes/, scripts/logic/, scripts/ui/, tests/.
+
+rules:
+  tasks:
+    - Cada tarea indica cómo verificarla, ya sea con los tests headless o con una comprobación manual concreta en el editor (F5).
+    - Las tareas que requieran usar el editor de Godot describen los pasos en la interfaz, pensando en un principiante.

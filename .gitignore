@@ -1,0 +1,11 @@
+# Caché que genera Godot al importar el proyecto. Se regenera sola.
+.godot/
+
+# Exportaciones (web, APK...). Se regeneran.
+build/
+
+# Configuración personal del IDE (JetBrains). Cada uno tiene la suya.
+.idea/
+
+# Ajustes locales de Claude Code (permisos personales).
+.claude/settings.local.json

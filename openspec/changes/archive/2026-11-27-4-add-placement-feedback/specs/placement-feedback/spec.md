@@ -1,0 +1,77 @@
+# Spec Delta
+
+## Purpose
+
+Define la información visual que recibe el jugador al arrastrar una pieza y las animaciones con las que el juego responde al colocar piezas y eliminar líneas.
+
+## ADDED Requirements
+
+### Requirement: Sombra de previsualización
+Mientras se arrastra una pieza sobre una posición válida del tablero, SHALL mostrarse una sombra semitransparente de la pieza en las celdas donde quedaría colocada. Sobre una posición inválida no SHALL mostrarse sombra.
+
+#### Scenario: Posición válida
+- **WHEN** el jugador arrastra una pieza sobre una zona libre del tablero
+- **THEN** se ve la sombra de la pieza en las celdas exactas donde caería al soltar
+
+#### Scenario: Posición inválida
+- **WHEN** el jugador arrastra una pieza sobre celdas ocupadas o fuera del tablero
+- **THEN** no se muestra ninguna sombra
+
+#### Scenario: Soltar sobre la sombra
+- **WHEN** hay una sombra visible y el jugador suelta la pieza
+- **THEN** la pieza queda colocada exactamente en las celdas de la sombra
+
+### Requirement: Resaltado de líneas a completar
+Mientras se muestra la sombra, las filas y columnas que quedarían completas al soltar SHALL resaltarse.
+
+#### Scenario: Fila a punto de completarse
+- **WHEN** la sombra de la pieza completaría la fila 4
+- **THEN** la fila 4 aparece resaltada mientras la pieza esté en esa posición
+
+#### Scenario: Mover fuera
+- **WHEN** el jugador mueve la pieza a una posición que no completa ninguna línea
+- **THEN** desaparece el resaltado
+
+### Requirement: Piezas que no caben atenuadas
+Las piezas de la bandeja que no quepan en ninguna posición del tablero SHALL mostrarse atenuadas. Siguen pudiendo arrastrarse.
+
+#### Scenario: Pieza sin hueco
+- **WHEN** el cuadrado 3x3 está en la bandeja y no hay ningún hueco de 3x3 libre
+- **THEN** el cuadrado 3x3 se ve atenuado
+
+#### Scenario: Vuelve a caber
+- **WHEN** se eliminan líneas y la pieza atenuada vuelve a tener hueco
+- **THEN** deja de verse atenuada
+
+### Requirement: Retorno animado a la bandeja
+Al soltar una pieza en una posición inválida, SHALL volver a su hueco con un movimiento animado en lugar de aparecer de golpe.
+
+#### Scenario: Soltar fuera
+- **WHEN** el jugador suelta una pieza fuera del tablero
+- **THEN** la pieza se desplaza de forma animada hasta su hueco
+
+### Requirement: Animación de eliminación
+Las celdas eliminadas SHALL desaparecer con una animación de como máximo 0,5 segundos. La animación no SHALL impedir empezar a arrastrar la siguiente pieza.
+
+#### Scenario: Eliminar una fila
+- **WHEN** se completa una fila
+- **THEN** sus celdas se encogen y desaparecen con partículas en 0,5 segundos o menos
+
+#### Scenario: Jugar durante la animación
+- **WHEN** el jugador toca una pieza de la bandeja mientras termina la animación de eliminación
+- **THEN** puede arrastrarla y las celdas eliminadas ya cuentan como libres
+
+### Requirement: Textos flotantes
+Al eliminar líneas SHALL mostrarse brevemente sobre el tablero un texto con los puntos ganados. SHALL añadirse "¡Combo xN!" si la racha es 2 o más, y "¡Tablero limpio!" si el tablero quedó vacío.
+
+#### Scenario: Línea con racha
+- **WHEN** una colocación elimina una línea y la racha pasa a 3
+- **THEN** aparecen los puntos ganados y "¡Combo x3!", que se desvanecen solos
+
+#### Scenario: Tablero limpio
+- **WHEN** una colocación deja el tablero vacío
+- **THEN** aparece "¡Tablero limpio!" junto a los puntos ganados
+
+#### Scenario: Colocación sin líneas
+- **WHEN** una colocación no elimina líneas
+- **THEN** no aparece ningún texto flotante

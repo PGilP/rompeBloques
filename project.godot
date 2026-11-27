@@ -1,0 +1,58 @@
+; Archivo de configuración del proyecto Godot.
+; Normalmente se edita desde el editor (Project > Project Settings), pero es
+; texto plano y se puede leer para ver qué opciones hay activadas.
+
+config_version=5
+
+[application]
+
+config/name="RompeBloques"
+; Icono de la app (también el del ejecutable y la pestaña del navegador).
+config/icon="res://icons/icon_192.png"
+; Botón atrás de Android: por defecto Godot cierra la app al pulsarlo. Con
+; false solo nos avisa (NOTIFICATION_WM_GO_BACK_REQUEST) y main.gd decide:
+; pausa en partida, menú en fin de partida, cerrar solo desde el menú.
+config/quit_on_go_back=false
+; Escena que se abre al pulsar F5 (o al arrancar la app en el móvil).
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+
+[autoload]
+
+; Autoload: Godot crea este script al arrancar y lo deja accesible desde cualquier
+; escena con su nombre (StyleManager). El "*" significa que se crea como nodo.
+StyleManager="*res://scripts/style/style_manager.gd"
+; SaveService va después de StyleManager porque lo usa al guardar y cargar.
+SaveService="*res://scripts/save/save_service.gd"
+
+[display]
+
+; Resolución base de diseño: todo se coloca pensando en 720x1280 y Godot lo
+; escala al tamaño real de la pantalla.
+window/size/viewport_width=720
+window/size/viewport_height=1280
+; Tamaño de la ventana al probar en el PC (más pequeña para que quepa en el
+; monitor). No afecta al móvil, que siempre usa la pantalla completa.
+window/size/window_width_override=405
+window/size/window_height_override=720
+; canvas_items: escala la interfaz 2D sin pixelarla.
+window/stretch/mode="canvas_items"
+; expand: en pantallas más alargadas aparece espacio extra en vez de bandas negras.
+window/stretch/aspect="expand"
+; 1 = vertical (portrait) en móviles.
+window/handheld/orientation=1
+
+[input_devices]
+
+; En el PC, el ratón se comporta como un dedo: el juego solo escucha eventos táctiles.
+pointing/emulate_touch_from_mouse=true
+
+[rendering]
+
+; Renderizador "Compatibility" (OpenGL ES 3): funciona en casi cualquier Android.
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+
+; Android exige texturas comprimidas ETC2/ASTC (las que entienden las GPU de
+; los móviles). Sin esto, el preset de Android da error al exportar.
+textures/vram_compression/import_etc2_astc=true

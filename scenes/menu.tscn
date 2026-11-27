@@ -1,0 +1,92 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/menu_controller.gd" id="1_menu"]
+[ext_resource type="Script" path="res://scripts/ui/style_background.gd" id="2_bg"]
+[ext_resource type="Script" path="res://scripts/ui/styled_label.gd" id="3_label"]
+[ext_resource type="Script" path="res://scripts/ui/styled_button.gd" id="4_button"]
+
+; Menú principal: nombre, récord, botones Continuar y Jugar y selector de estilo inicial.
+[node name="Menu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_menu")
+
+[node name="Background" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("2_bg")
+
+; CenterContainer centra su contenido en la pantalla.
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Box" type="VBoxContainer" parent="Center"]
+layout_mode = 2
+theme_override_constants/separation = 36
+
+[node name="Title" type="Label" parent="Center/Box"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 84
+text = "RompeBloques"
+horizontal_alignment = 1
+script = ExtResource("3_label")
+follow_uppercase = true
+
+[node name="BestLabel" type="Label" parent="Center/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 44
+text = "Récord: 0"
+horizontal_alignment = 1
+script = ExtResource("3_label")
+role = 1
+
+; Solo se ve si hay una partida guardada (lo decide menu_controller.gd).
+[node name="ContinueButton" type="Button" parent="Center/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(460, 130)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 56
+text = "Continuar"
+script = ExtResource("4_button")
+
+[node name="PlayButton" type="Button" parent="Center/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(460, 130)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 56
+text = "Jugar"
+script = ExtResource("4_button")
+
+[node name="StyleCaption" type="Label" parent="Center/Box"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+text = "Estilo inicial"
+horizontal_alignment = 1
+script = ExtResource("3_label")
+follow_uppercase = true
+
+; Las casillas de estilo las añade menu_controller.gd por código.
+[node name="StyleGrid" type="GridContainer" parent="Center/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/h_separation = 24
+theme_override_constants/v_separation = 24
+columns = 3

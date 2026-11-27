@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ArtStyle" format=3]
+
+[ext_resource type="Script" path="res://scripts/style/art_style.gd" id="1_q0n17"]
+
+[resource]
+script = ExtResource("1_q0n17")
+id = "pixel"
+display_name = "Pixel art retro"
+painter = 2
+uppercase_text = true
+bg_top = Color(0.101960786, 0.10980392, 0.17254902, 1)
+bg_bottom = Color(0.2, 0.23529412, 0.34117648, 1)
+panel_color = Color(0.14901961, 0.16862746, 0.26666668, 1)
+board_color = Color(0.101960786, 0.10980392, 0.17254902, 1)
+empty_cell_color = Color(0.23137255, 0.26666668, 0.40784314, 1)
+text_color = Color(0.95686275, 0.95686275, 0.95686275, 1)
+accent_color = Color(1, 0.8039216, 0.45882353, 1)
+highlight_color = Color(0.4509804, 0.9372549, 0.96862745, 1)
+family_colors = PackedColorArray(1, 0.8039216, 0.45882353, 1, 0.4509804, 0.9372549, 0.96862745, 1, 0.69411767, 0.24313726, 0.3254902, 1, 0.21960784, 0.7176471, 0.39215687, 1, 0.9372549, 0.49019608, 0.34117648, 1, 0.7058824, 0.3529412, 0.78431374, 1, 0.23137255, 0.3647059, 0.7882353, 1)

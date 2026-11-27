@@ -1,0 +1,353 @@
+## Tests del menú principal, la navegación entre pantallas, la pausa y el
+## cambio de estilo dentro de la partida (specs main-menu, app-shell y
+## art-styles). Usan la escena real main.tscn, que es la que abre la app.
+extends "res://tests/base_test_case.gd"
+
+const MAIN_SCENE: String = "res://scenes/main.tscn"
+
+var _holder: Control
+var _main: Main
+
+
+# --- Arranque y contenido del menú --------------------------------------
+
+func test_la_app_abre_el_menu() -> void:
+	await _open()
+	assert_true(_main.current_screen is MenuController, "primera pantalla: menú")
+	assert_eq(_main.get_child_count(), 1, "solo hay una pantalla")
+	_close()
+
+
+func test_el_proyecto_arranca_con_main_tscn() -> void:
+	assert_eq(ProjectSettings.get_setting("application/run/main_scene"), MAIN_SCENE)
+	assert_true(ProjectSettings.has_setting("autoload/StyleManager"), "StyleManager es autoload")
+
+
+func test_contenido_del_menu() -> void:
+	await _open()
+	var menu := _menu()
+	assert_eq((menu.get_node("Center/Box/Title") as Label).text, "RompeBloques")
+	assert_eq(menu.best_label.text, "Récord: 0")
+	assert_eq(menu.play_button.text, "Jugar")
+	assert_eq(menu.swatches().size(), 5, "5 estilos en el selector")
+	_close()
+
+
+func test_candado_en_los_bloqueados() -> void:
+	await _open()
+	var swatches := _menu().swatches()
+	assert_false(swatches[0].is_locked(), "Neón desbloqueado")
+	assert_true(swatches[0].is_selected(), "Neón seleccionado al principio")
+	for i in range(1, 5):
+		assert_true(swatches[i].is_locked(), "estilo %d bloqueado" % i)
+	_close()
+
+
+func test_seleccionar_desbloqueado_cambia_el_fondo() -> void:
+	await _open()
+	StyleManager.rotation.unlock("wood")
+	var swatches := _menu().swatches()
+	_tap(swatches[3])   # Madera
+	assert_eq(StyleManager.selected_start.id, "wood")
+	assert_eq(StyleManager.current.id, "wood", "el fondo del menú usa el estilo elegido")
+	assert_true(swatches[3].is_selected())
+	assert_false(swatches[0].is_selected())
+	_close()
+
+
+func test_tocar_un_bloqueado_no_cambia_nada() -> void:
+	await _open()
+	_tap(_menu().swatches()[2])   # Pixel, bloqueado
+	assert_eq(StyleManager.selected_start.id, "neon")
+	assert_eq(StyleManager.current.id, "neon")
+	_close()
+
+
+func test_el_menu_muestra_el_record() -> void:
+	await _open()
+	_main.best_score = 1234
+	_main.show_menu()
+	await tree.process_frame
+	assert_eq(_menu().best_label.text, "Récord: 1234")
+	_close()
+
+
+# --- Menú -> partida ----------------------------------------------------
+
+func test_jugar_empieza_partida_nueva_con_el_estilo_elegido() -> void:
+	await _open()
+	StyleManager.rotation.unlock("jelly")
+	_tap(_menu().swatches()[4])
+	_menu().play_button.pressed.emit()
+	await tree.process_frame
+	await tree.process_frame
+	assert_true(_main.current_screen is GameController, "se muestra la partida")
+	assert_eq(_main.get_child_count(), 1, "el menú se ha liberado")
+	assert_eq(StyleManager.current.id, "jelly", "la partida empieza con Gominolas")
+	assert_true(_game().state.board.is_empty(), "partida nueva")
+	assert_eq(_game().state.score.score, 0)
+	_close()
+
+
+# --- Pausa ---------------------------------------------------------------
+
+func test_pausa_y_seguir_jugando_deja_todo_igual() -> void:
+	await _play()
+	_game().state.place_from_tray(0, Vector2i(2, 2))
+	var board_before: Array = _game().state.board.cells.duplicate()
+	var tray_before: Array = _game().state.tray.duplicate()
+	var score_before: int = _game().state.score.score
+
+	_game().pause_button.pressed.emit()
+	assert_true(tree.paused, "el árbol está en pausa")
+	assert_true(_game().pause_layer.visible, "se ve la capa de pausa")
+	assert_eq(_game().pause_layer.process_mode, Node.PROCESS_MODE_ALWAYS, "la capa de pausa sigue activa")
+	assert_false(_game().tray_view.can_process(), "la bandeja no procesa entradas en pausa")
+
+	_game().resume_button.pressed.emit()
+	assert_false(tree.paused)
+	assert_false(_game().pause_layer.visible)
+	assert_eq(_game().state.board.cells, board_before)
+	assert_eq(_game().state.tray, tray_before)
+	assert_eq(_game().state.score.score, score_before)
+	_close()
+
+
+func test_salir_al_menu_desde_la_pausa() -> void:
+	await _play()
+	_game().pause_button.pressed.emit()
+	_game().exit_button.pressed.emit()
+	await tree.process_frame
+	assert_false(tree.paused, "el menú no hereda la pausa")
+	assert_true(_main.current_screen is MenuController)
+	assert_eq(_main.get_child_count(), 1)
+	_close()
+
+
+func test_el_record_sobrevive_al_volver_al_menu() -> void:
+	await _play()
+	_game().state.place_from_tray(0, Vector2i(0, 0))
+	var best: int = _game().state.score.best
+	assert_true(best > 0)
+	_game().pause_button.pressed.emit()
+	_game().exit_button.pressed.emit()
+	await tree.process_frame
+	assert_eq(_menu().best_label.text, "Récord: %d" % best)
+	# Y la partida siguiente arranca con ese récord.
+	_menu().play_button.pressed.emit()
+	await tree.process_frame
+	assert_eq(_game().state.score.best, best)
+	_close()
+
+
+# --- Fin de partida ------------------------------------------------------
+
+func test_boton_menu_en_fin_de_partida_con_record_actualizado() -> void:
+	await _play()
+	_end_game_with_one_point()
+	assert_true(_game().game_over_layer.visible)
+	_game().game_over_menu_button.pressed.emit()
+	await tree.process_frame
+	assert_true(_main.current_screen is MenuController)
+	assert_eq(_menu().best_label.text, "Récord: 1", "récord actualizado")
+	_close()
+
+
+func test_jugar_otra_vez_usa_el_estilo_del_menu() -> void:
+	await _open()
+	StyleManager.rotation.unlock("pastel")
+	_tap(_menu().swatches()[1])   # Pastel
+	_menu().play_button.pressed.emit()
+	await tree.process_frame
+	# Durante la partida el estilo cambia a Madera...
+	StyleManager.rotation.unlock("wood")
+	StyleManager.select_start("pastel")
+	StyleManager.current = StyleManager.get_style("wood")
+	_end_game_with_one_point()
+	# ...y al pulsar "Jugar otra vez" vuelve al elegido en el menú.
+	(_game().get_node("GameOverLayer/Center/Box/PlayAgainButton") as Button).pressed.emit()
+	await tree.process_frame
+	assert_eq(StyleManager.current.id, "pastel")
+	assert_false(_game().game_over_layer.visible)
+	_close()
+
+
+# --- Cambio de estilo en la partida (3.1 y 3.2) --------------------------
+
+func test_vaciar_el_tablero_cambia_el_estilo_sin_tocar_la_partida() -> void:
+	await _play()
+	var before: String = StyleManager.current.id
+	_row_with_gap(_game().state.board, 4, 7)
+	_game().state.tray.assign(["dot", "square3", "l4_b"])
+	_game().state.tray_changed.emit()
+	_game().state.place_from_tray(0, Vector2i(7, 4))
+	assert_true(StyleManager.current.id != before, "el estilo cambia")
+	assert_true(_game().state.board.is_empty(), "tablero vacío")
+	assert_eq(_game().state.score.score, 581, "puntuación: 1 + 80 + 500, igual que sin estilos")
+	assert_eq(_game().state.tray, ["", "square3", "l4_b"] as Array[String], "la bandeja no cambia")
+	_close()
+
+
+func test_aviso_de_nuevo_estilo_solo_la_primera_vez() -> void:
+	await _play()
+	_row_with_gap(_game().state.board, 4, 7)
+	_game().state.tray.assign(["dot", "dot", "dot"])
+	_game().state.place_from_tray(0, Vector2i(7, 4))
+	var expected: String = StyleManager.current.format_text("¡Nuevo estilo: %s!" % StyleManager.current.display_name)
+	assert_true(expected in _floating_texts(), "aviso del primer desbloqueo: %s" % [_floating_texts()])
+
+	# Con todos los estilos ya desbloqueados, no hay aviso aunque cambie el estilo.
+	for id in StyleManager.STYLE_IDS:
+		StyleManager.rotation.unlock(id)
+	await tree.create_timer(FloatingText.DURATION + 0.1).timeout
+	_row_with_gap(_game().state.board, 4, 7)
+	_game().state.place_from_tray(1, Vector2i(7, 4))
+	var texts := _floating_texts()
+	assert_true(texts.size() > 0, "hay textos de la colocación")
+	for text in texts:
+		assert_false(text.to_lower().begins_with("¡nuevo estilo"), "sin aviso repetido: %s" % [texts])
+	_close()
+
+
+func test_la_transicion_dura_menos_de_1s_y_no_bloquea() -> void:
+	await _play()
+	var transition: StyleTransition = _game().transition
+	assert_true(StyleTransition.DURATION <= 1.0, "dura como máximo 1 s")
+	assert_eq(transition.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+
+	# En headless no hay captura real: inyectamos una imagen para probar el desvanecido.
+	transition._snapshot = ImageTexture.create_from_image(Image.create(4, 4, false, Image.FORMAT_RGBA8))
+	transition.play()
+	assert_true(transition.is_playing(), "el desvanecido está en marcha")
+	assert_eq(transition._overlay.mouse_filter, Control.MOUSE_FILTER_IGNORE, "la foto no captura toques")
+	# Mientras dura, se puede seguir colocando piezas.
+	_game().state.tray.assign(["dot", "dot", "dot"])
+	assert_true(_game().state.place_from_tray(0, Vector2i(1, 1)), "se puede jugar durante la transición")
+	await tree.create_timer(StyleTransition.DURATION + 0.1).timeout
+	assert_false(transition.is_playing(), "la foto desaparece")
+	_close()
+
+
+func test_estilo_cambia_a_mitad_de_partida_sin_alterar_nada() -> void:
+	await _play()
+	_game().state.place_from_tray(0, Vector2i(3, 3))
+	var cells: Array = _game().state.board.cells.duplicate()
+	var tray: Array = _game().state.tray.duplicate()
+	var score: int = _game().state.score.score
+	var streak: int = _game().state.score.streak
+	StyleManager.advance_style()
+	await tree.process_frame
+	assert_eq(_game().state.board.cells, cells)
+	assert_eq(_game().state.tray, tray)
+	assert_eq(_game().state.score.score, score)
+	assert_eq(_game().state.score.streak, streak)
+	_close()
+
+
+# --- 5.1 Recorrido completo ---------------------------------------------
+
+func test_recorrido_completo_menu_vaciar_menu_elegir_jugar() -> void:
+	await _open()
+	# 1. Jugar desde el menú (solo Neón desbloqueado).
+	_menu().play_button.pressed.emit()
+	await tree.process_frame
+	await tree.process_frame
+	assert_eq(StyleManager.current.id, "neon")
+
+	# 2. Vaciar el tablero: cambia el estilo y queda desbloqueado.
+	_row_with_gap(_game().state.board, 0, 7)
+	_game().state.tray.assign(["dot", "dot", "dot"])
+	_game().state.place_from_tray(0, Vector2i(7, 0))
+	var unlocked_id: String = StyleManager.current.id
+	assert_true(unlocked_id != "neon")
+	assert_true(StyleManager.is_unlocked(unlocked_id))
+
+	# 3. Volver al menú por la pausa.
+	_game().pause_button.pressed.emit()
+	_game().exit_button.pressed.emit()
+	await tree.process_frame
+	assert_true(_main.current_screen is MenuController)
+	assert_eq(StyleManager.current.id, "neon", "el menú vuelve al estilo seleccionado")
+
+	# 4. Elegir el estilo desbloqueado y empezar con él.
+	var index: int = StyleManager.STYLE_IDS.find(unlocked_id)
+	_tap(_menu().swatches()[index])
+	assert_eq(StyleManager.selected_start.id, unlocked_id)
+	_menu().play_button.pressed.emit()
+	await tree.process_frame
+	await tree.process_frame
+	assert_eq(StyleManager.current.id, unlocked_id, "la partida empieza con el estilo desbloqueado")
+	assert_true(_game().state.board.is_empty())
+	_close()
+
+
+# --- Ayudas -------------------------------------------------------------
+
+## Abre main.tscn en una pantalla de 720x1280 con los estilos reiniciados.
+func _open() -> void:
+	StyleManager.reset()
+	_holder = Control.new()
+	_holder.size = Vector2(720, 1280)
+	tree.root.add_child(_holder)
+	_main = load(MAIN_SCENE).instantiate()
+	_holder.add_child(_main)
+	await tree.process_frame
+	await tree.process_frame
+
+
+## Abre main.tscn y pulsa Jugar.
+func _play() -> void:
+	await _open()
+	_menu().play_button.pressed.emit()
+	await tree.process_frame
+	await tree.process_frame
+
+
+func _close() -> void:
+	tree.paused = false
+	_holder.free()
+
+
+func _menu() -> MenuController:
+	return _main.current_screen as MenuController
+
+
+func _game() -> GameController:
+	return _main.current_screen as GameController
+
+
+## Simula un clic izquierdo sobre una casilla del selector.
+func _tap(swatch: StyleSwatch) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = true
+	swatch._gui_input(event)
+
+
+## Llena la fila "y" salvo la columna "gap_x".
+func _row_with_gap(board: BoardModel, y: int, gap_x: int) -> void:
+	for x in 8:
+		if x != gap_x:
+			board.set_cell(x, y, PieceCatalog.Family.LINE)
+
+
+## Textos flotantes visibles ahora mismo.
+func _floating_texts() -> Array:
+	var layer: EffectsLayer = _game().effects_layer
+	var texts: Array = []
+	for node in layer.get_children():
+		if node is FloatingText and not node.is_queued_for_deletion():
+			texts.append((node as FloatingText).text)
+	return texts
+
+
+## Deja la partida terminada con 1 punto (igual que test_gameplay_ui).
+func _end_game_with_one_point() -> void:
+	var board: BoardModel = _game().state.board
+	board.cells.fill(PieceCatalog.Family.SQUARE)
+	for i in 8:
+		board.set_cell(i, i, BoardModel.EMPTY)
+	board.set_cell(1, 0, BoardModel.EMPTY)
+	board.set_cell(0, 1, BoardModel.EMPTY)
+	_game().state.tray.assign(["dot", "square3", ""])
+	_game().state.place_from_tray(0, Vector2i(0, 0))

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ArtStyle" format=3]
+
+[ext_resource type="Script" path="res://scripts/style/art_style.gd" id="1_50yv4"]
+
+[resource]
+script = ExtResource("1_50yv4")
+id = "jelly"
+display_name = "Gominolas"
+painter = 4
+bg_top = Color(1, 0.81960785, 0.9411765, 1)
+bg_bottom = Color(0.78039217, 0.9411765, 1, 1)
+panel_color = Color(1, 0.9019608, 0.9647059, 1)
+board_color = Color(1, 0.9529412, 0.9843137, 1)
+empty_cell_color = Color(0.95686275, 0.827451, 0.91764706, 1)
+text_color = Color(0.47843137, 0.18039216, 0.43137255, 1)
+accent_color = Color(1, 0.30980393, 0.5058824, 1)
+highlight_color = Color(0.24313726, 0.75686276, 0.9529412, 1)
+outline_color = Color(1, 1, 1, 1)
+family_colors = PackedColorArray(1, 0.8235294, 0.24705882, 1, 0.24313726, 0.75686276, 0.9529412, 1, 1, 0.30980393, 0.5058824, 1, 0.2627451, 0.8784314, 0.56078434, 1, 1, 0.47843137, 0.18039216, 1, 0.6392157, 0.36078432, 1, 1, 0.3019608, 0.4862745, 1, 1)
