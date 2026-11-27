@@ -35,6 +35,20 @@ func test_preset_android() -> void:
 	assert_true(found, "existe el preset Android")
 
 
+## Sin el permiso VIBRATE en el manifiesto, Android ignora la vibración sin dar
+## ningún error: este test avisa si al reexportar se pierde.
+func test_preset_android_tiene_el_permiso_de_vibracion() -> void:
+	var cfg := ConfigFile.new()
+	assert_eq(cfg.load("res://export_presets.cfg"), OK)
+	var found: bool = false
+	for section in cfg.get_sections():
+		if cfg.get_value(section, "platform", "") == "Android":
+			found = true
+			assert_true(cfg.get_value(section + ".options", "permissions/vibrate", false),
+					"permissions/vibrate=true")
+	assert_true(found, "existe el preset Android")
+
+
 # --- Botón atrás -------------------------------------------------------------
 
 func test_atras_en_el_menu_no_lo_gestiona() -> void:

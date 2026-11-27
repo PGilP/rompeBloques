@@ -44,6 +44,10 @@ var resume_saved: bool = false
 
 var state: GameState
 
+## Vibración al eliminar líneas. Es público para que los tests puedan
+## sustituir su vibrate_fn por un contador.
+var haptics: Haptics = Haptics.new()
+
 
 func _ready() -> void:
 	state = GameState.new()
@@ -66,6 +70,9 @@ func _ready() -> void:
 	state.tray_changed.connect(tray_view.refresh)
 	state.score_changed.connect(hud_view.show_score)
 	state.placed.connect(effects_layer.play_placement)
+	# lines_cleared se emite una sola vez por colocación y solo si hay líneas:
+	# justo cuando toca vibrar (una vez, sin importar cuántas líneas sean).
+	state.lines_cleared.connect(haptics.on_lines_cleared)
 	# Esta conexión va después de la de los efectos: así los efectos de la
 	# colocación se crean con los colores del estilo que había.
 	state.placed.connect(_on_placed)
