@@ -176,6 +176,16 @@ static func draw_block(canvas: CanvasItem, rect: Rect2, color: Color, style: Art
 			_draw_jelly(canvas, rect, color, alpha)
 
 
+## Color que domina el interior de un bloque de "color" en este estilo. Sirve
+## para elegir un texto que contraste encima del bloque (el logo del menú). En
+## casi todos los estilos es el propio color; en Neón el interior es oscuro y
+## el color de la familia solo está en el borde y el halo.
+static func block_fill_color(color: Color, style: ArtStyle) -> Color:
+	if style.painter == ArtStyle.Painter.NEON:
+		return color.darkened(0.68)
+	return color
+
+
 ## Neón: bloque oscuro con borde del color de la familia y un halo de
 ## rectángulos con alfa decreciente.
 static func _draw_neon(canvas: CanvasItem, rect: Rect2, color: Color, alpha: float) -> void:

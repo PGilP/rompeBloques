@@ -107,7 +107,7 @@ scenes/              Escenas (.tscn): árboles de nodos que forman cada pantalla
   effects/           Efectos reutilizables (celda eliminada, texto flotante)
   debug/             Escenas solo para desarrollo (style_gallery.tscn: muestrario de estilos)
   main.tscn          Contenedor: al arrancar carga lo guardado, muestra el menú y cambia entre menú y partida
-  menu.tscn          Menú principal: nombre, récord, botones Continuar (solo con partida guardada) y Jugar, y selector de estilo
+  menu.tscn          Menú principal: logo de bloques, lluvia de bloques de fondo, récord, botones Continuar (solo con partida guardada) y Jugar, y selector de estilo
   game.tscn          Pantalla de juego: marcador (HudArea), tablero (BoardArea), bandeja (TrayArea), pausa y fin de partida
 styles/              Un recurso .tres por estilo artístico (colores editables desde el Inspector)
 scripts/style/       Estilos: ArtStyle (datos), BlockPainter (dibujo por estilo) y StyleManager (autoload)
@@ -127,8 +127,11 @@ scripts/logic/       Reglas del juego, sin nodos ni gráficos (se prueban con lo
 scripts/ui/          Scripts de los nodos que dibujan y reciben toques
   main.gd            Contenedor: instancia y cambia entre el menú y la partida
   safe_area.gd      Calcula los márgenes de la zona segura (notch) a partir de la pantalla
-  menu_controller.gd Menú principal: récord, Continuar, Jugar y selector de estilo
-  style_swatch.gd    Casilla del selector (muestra del estilo o candado)
+  menu_controller.gd Menú principal: récord, Continuar, Jugar, selector de estilo y animaciones (entrada, botón que respira)
+  menu_logo.gd       Logo del menú: una letra dentro de cada bloque, en el estilo seleccionado
+  block_rain.gd      Fondo animado del menú: dibuja los bloques que caen
+  rain_field.gd      Posiciones y movimiento de los bloques que caen (sin dibujar; se prueba con tests)
+  style_swatch.gd    Casilla del selector (muestra del estilo o candado; la seleccionada late)
   game_controller.gd Conecta GameState con las vistas, la pausa y el cambio de estilo (va en el nodo raíz de game.tscn)
   hud_view.gd        Marcador: récord, puntuación y racha
   board_view.gd      Dibuja la cuadrícula y las celdas ocupadas
@@ -173,6 +176,12 @@ La resolución de diseño es 720x1280 y Godot la escala a la pantalla real. En p
 - **StyleManager** es un *autoload*: un script que Godot crea al arrancar y que se puede usar desde cualquier escena escribiendo su nombre (`StyleManager.current`). Está registrado en `project.godot`, sección `[autoload]` (también en Project > Project Settings > Globals > Autoload). Guarda el estilo visible, el elegido en el menú y los desbloqueados, y emite `style_changed` para que las vistas se repinten.
 - Los 5 estilos (Neón, Minimalista pastel, Pixel art retro, Madera y Gominolas) son archivos `styles/*.tres`: ábrelos en el editor y cambia los colores desde el Inspector. La forma de dibujar cada uno está en `scripts/style/block_painter.gd`.
 - Al vaciar el tablero el estilo cambia al azar (nunca el mismo), con una transición de 0,6 s, y queda desbloqueado. Solo Neón lo está al principio.
+- **El menú tiene vida** y todo se dibuja con `BlockPainter`, así que cambia con el estilo seleccionado:
+  - El nombre es un logo de bloques (`menu_logo.gd`).
+  - Por detrás caen despacio 12 bloques tenues (`block_rain.gd` + `rain_field.gd`).
+  - "Jugar" crece y decrece suavemente.
+  - La casilla del estilo seleccionado tiene un borde que late.
+- **La entrada completa solo se ve al abrir la app.** Las letras del logo caen una tras otra con rebote, en menos de 1 s. `main.gd` pone `intro = true` solo en el primer menú; al volver de una partida el menú aparece con un fundido breve. Las animaciones se hacen con `Tween` y solo cambian cómo se ve (transparencia, escala, caída), así que los botones se pueden pulsar desde el primer momento.
 
 ### Guardado (persistence)
 

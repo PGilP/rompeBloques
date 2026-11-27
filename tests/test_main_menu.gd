@@ -26,10 +26,121 @@ func test_el_proyecto_arranca_con_main_tscn() -> void:
 func test_contenido_del_menu() -> void:
 	await _open()
 	var menu := _menu()
-	assert_eq((menu.get_node("Center/Box/Title") as Label).text, "RompeBloques")
+	var logo := menu.get_node("Center/Box/Logo") as MenuLogo
+	assert_true(logo != null, "el nombre se muestra con el logo de bloques")
+	assert_eq(logo.text, "RompeBloques")
+	assert_eq(logo.letter_count(), "RompeBloques".length(), "una letra por bloque")
+	assert_eq(logo.get_index(), 0, "el logo va arriba del todo")
 	assert_eq(menu.best_label.text, "Récord: 0")
 	assert_eq(menu.play_button.text, "Jugar")
 	assert_eq(menu.swatches().size(), 5, "5 estilos en el selector")
+	_close()
+
+
+func test_fondo_animado_en_el_menu() -> void:
+	await _open()
+	var rain := _menu().get_node("Rain") as BlockRain
+	assert_true(rain != null, "hay lluvia de bloques")
+	assert_eq(rain.get_index(), 1, "entre el fondo y el contenido")
+	assert_eq(rain.mouse_filter, Control.MOUSE_FILTER_IGNORE, "no intercepta toques")
+	assert_true(rain.is_processing(), "se anima mientras el menú está en pantalla")
+	assert_eq(rain.field.drops.size(), RainField.COUNT)
+	var before: Vector2 = rain.field.drops[0].position
+	for i in 5:
+		await tree.process_frame
+	assert_true(rain.field.drops[0].position != before, "los bloques se mueven")
+	_close()
+
+
+func test_la_lluvia_no_corre_durante_la_partida() -> void:
+	await _play()
+	var rains: Array = _holder.find_children("*", "", true, false).filter(
+		func(node: Node) -> bool: return node is BlockRain)
+	assert_eq(rains.size(), 0, "el menú (y su lluvia) se libera al jugar")
+	_close()
+
+
+func test_entrada_completa_solo_al_abrir_la_app() -> void:
+	await _open()
+	assert_true(_menu().intro, "al abrir la app, entrada completa")
+	assert_true(_menu().logo.drop[MenuLogo.LETTERS - 1] < 0.0, "la última letra aún está cayendo")
+	await _play_from_menu()
+	_game().pause_button.pressed.emit()
+	_game().exit_button.pressed.emit()
+	await tree.process_frame
+	assert_false(_menu().intro, "al volver de una partida, solo fundido")
+	for i in MenuLogo.LETTERS:
+		assert_eq(_menu().logo.drop[i], 0.0, "el logo no vuelve a caer")
+	assert_true(_menu().modulate.a < 1.0, "el menú aparece con un fundido")
+	await tree.create_timer(MenuController.RETURN_FADE + 0.1).timeout
+	assert_eq(_menu().modulate.a, 1.0, "el fundido termina")
+	_close()
+
+
+func test_la_entrada_dura_menos_de_1s() -> void:
+	assert_eq(MenuLogo.LETTERS, "RompeBloques".length())
+	assert_true(MenuController.INTRO_DURATION < 1.0, "duración: %s s" % MenuController.INTRO_DURATION)
+	assert_true(MenuController.CONTENT_FADE_DELAY + MenuController.CONTENT_FADE <= MenuController.INTRO_DURATION)
+	await _open()
+	await tree.create_timer(MenuController.INTRO_DURATION + 0.1).timeout
+	var menu := _menu()
+	for i in MenuLogo.LETTERS:
+		assert_almost_eq(menu.logo.drop[i], 0.0, 0.01, "letra %d en su sitio" % i)
+	assert_eq(menu.play_button.modulate.a, 1.0, "contenido visible")
+	_close()
+
+
+func test_pulsar_jugar_durante_la_entrada() -> void:
+	await _open()
+	var menu := _menu()
+	assert_true(menu.play_button.modulate.a < 1.0, "la entrada aún no ha terminado")
+	assert_false(menu.play_button.disabled)
+	# Clic real sobre el centro del botón, enviado al viewport como lo haría
+	# el ratón o un dedo (pulsar y soltar).
+	var center: Vector2 = menu.play_button.get_global_rect().get_center()
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = pressed
+		event.position = center
+		event.global_position = center
+		tree.root.push_input(event, true)
+	await tree.process_frame
+	await tree.process_frame
+	assert_true(_main.current_screen is GameController, "empieza la partida sin esperar a la animación")
+	_close()
+
+
+func test_jugar_respira_sin_mover_el_menu() -> void:
+	await _open()
+	var menu := _menu()
+	var box: Control = menu.logo.get_parent()
+	var positions: Array[Vector2] = []
+	for child in box.get_children():
+		positions.append((child as Control).position)
+	# A los ~0,3 s del ciclo el botón ya está más grande que en reposo.
+	await tree.create_timer(MenuController.BREATH_PERIOD / 4.0).timeout
+	assert_true(menu.play_button.scale.x > 1.0, "el botón crece")
+	assert_true(menu.play_button.scale.x <= MenuController.BREATH_SCALE + 0.001, "solo un poco")
+	assert_eq(menu.play_button.pivot_offset, menu.play_button.size / 2.0, "crece desde el centro")
+	for i in box.get_child_count():
+		assert_eq((box.get_child(i) as Control).position, positions[i], "nada se mueve")
+	_close()
+
+
+func test_brillo_solo_en_el_estilo_seleccionado() -> void:
+	await _open()
+	StyleManager.rotation.unlock("wood")
+	var swatches := _menu().swatches()
+	assert_true(swatches[0].glow_active(), "Neón, seleccionado, late")
+	for i in range(1, 5):
+		assert_false(swatches[i].glow_active(), "estilo %d no late" % i)
+	var start: float = swatches[0].glow_level()
+	await tree.create_timer(StyleSwatch.GLOW_PERIOD / 4.0).timeout
+	assert_true(swatches[0].glow_level() != start, "el brillo cambia con el tiempo")
+	_tap(swatches[3])   # Madera
+	assert_true(swatches[3].glow_active(), "el brillo pasa a Madera")
+	assert_false(swatches[0].glow_active(), "Neón deja de brillar")
 	_close()
 
 
@@ -298,6 +409,11 @@ func _open() -> void:
 ## Abre main.tscn y pulsa Jugar.
 func _play() -> void:
 	await _open()
+	await _play_from_menu()
+
+
+## Pulsa "Jugar" en el menú que ya está abierto.
+func _play_from_menu() -> void:
 	_menu().play_button.pressed.emit()
 	await tree.process_frame
 	await tree.process_frame

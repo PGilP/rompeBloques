@@ -16,6 +16,11 @@ var style: ArtStyle
 
 ## Alto reservado para el nombre, debajo de la muestra.
 const NAME_HEIGHT: float = 44.0
+## Duración de un latido del brillo de la casilla seleccionada, en segundos.
+const GLOW_PERIOD: float = 1.0
+
+## Tiempo que lleva latiendo el brillo (solo avanza en la casilla seleccionada).
+var _glow_time: float = 0.0
 
 ## Control hijo donde se dibuja la muestra. Es un nodo aparte para poder
 ## recortar (clip_contents) las decoraciones del fondo y el halo del Neón sin
@@ -37,7 +42,8 @@ func _ready() -> void:
 	_layout_preview()
 
 	# La casilla seleccionada y el aspecto cambian si cambia el estilo actual.
-	StyleManager.style_changed.connect(_redraw.unbind(1))
+	StyleManager.style_changed.connect(refresh.unbind(1))
+	refresh()
 
 
 func is_locked() -> bool:
@@ -55,10 +61,29 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
-## Repinta la casilla entera (nombre y muestra).
-func _redraw() -> void:
+## Repinta la casilla entera (nombre y muestra) y enciende o apaga el
+## latido: solo la casilla seleccionada procesa frames (_process), así las
+## demás no gastan nada.
+func refresh() -> void:
+	set_process(is_selected())
 	queue_redraw()
 	_preview.queue_redraw()
+
+
+## true si el brillo de esta casilla está latiendo (los tests lo comprueban).
+func glow_active() -> bool:
+	return is_processing()
+
+
+## Solo se ejecuta en la casilla seleccionada: avanza el latido y repinta.
+func _process(delta: float) -> void:
+	_glow_time += delta
+	_preview.queue_redraw()
+
+
+## Intensidad del brillo entre 0 y 1, que sube y baja con un seno.
+func glow_level() -> float:
+	return 0.5 + 0.5 * sin(TAU * _glow_time / GLOW_PERIOD)
 
 
 func _layout_preview() -> void:
@@ -89,7 +114,12 @@ func _draw_preview() -> void:
 	else:
 		_draw_sample(rect)
 	if is_selected():
-		_preview.draw_rect(rect.grow(-3.0), StyleManager.current.accent_color, false, 6.0)
+		# Borde que late: su opacidad y su grosor suben y bajan con glow_level().
+		var glow: float = glow_level()
+		var border: Color = StyleManager.current.accent_color
+		border.a = lerpf(0.55, 1.0, glow)
+		var width: float = lerpf(5.0, 9.0, glow)
+		_preview.draw_rect(rect.grow(-width / 2.0), border, false, width)
 
 
 ## Muestra del estilo: fondo, tablero pequeño y unos cuantos bloques.

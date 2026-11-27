@@ -12,6 +12,24 @@ signal play_pressed
 ## El jugador pulsó "Continuar" (solo existe si hay una partida guardada).
 signal continue_pressed
 
+## Animación de entrada al abrir la app: cada letra del logo tarda LETTER_FALL
+## segundos en caer y empieza LETTER_DELAY segundos después de la anterior.
+const LETTER_DELAY: float = 0.05
+const LETTER_FALL: float = 0.35
+## Duración total de la entrada (la última letra es la que más tarda).
+const INTRO_DURATION: float = LETTER_DELAY * (MenuLogo.LETTERS - 1) + LETTER_FALL
+## Desde qué altura (píxeles por encima de su sitio) caen las letras.
+const LETTER_DROP: float = 700.0
+## Fundido del resto del contenido en la entrada: retraso y duración.
+const CONTENT_FADE_DELAY: float = 0.2
+const CONTENT_FADE: float = 0.3
+## Fundido breve al volver al menú desde una partida.
+const RETURN_FADE: float = 0.2
+## "Respiración" del botón Jugar: escala máxima y duración de un ciclo completo.
+const BREATH_SCALE: float = 1.04
+const BREATH_PERIOD: float = 1.2
+
+@onready var logo: MenuLogo = %Logo
 @onready var best_label: Label = %BestLabel
 @onready var continue_button: Button = %ContinueButton
 @onready var play_button: Button = %PlayButton
@@ -21,6 +39,9 @@ signal continue_pressed
 var best: int = 0
 ## Si hay partida guardada. También lo fija main.gd antes de añadir la pantalla.
 var has_saved_game: bool = false
+## true solo la primera vez que se abre el menú en esta sesión de la app: hace
+## la entrada completa (logo que cae). Lo fija main.gd, como "best".
+var intro: bool = false
 
 var _swatches: Array[StyleSwatch] = []
 
@@ -45,6 +66,58 @@ func _ready() -> void:
 		style_grid.add_child(swatch)
 		_swatches.append(swatch)
 
+	_play_entrance()
+	_start_breathing()
+
+
+## El botón Jugar crece y decrece suavemente en bucle para invitar a pulsarlo.
+## "scale" en un Control solo cambia cómo se dibuja: el VBoxContainer sigue
+## colocando a todos como si midiera lo mismo, así que nada se mueve.
+## pivot_offset es el punto desde el que crece: el centro del botón.
+func _start_breathing() -> void:
+	play_button.resized.connect(_center_play_pivot)
+	_center_play_pivot()
+	var tween := create_tween().set_loops()   # set_loops() sin número = para siempre
+	tween.tween_property(play_button, "scale", Vector2.ONE * BREATH_SCALE, BREATH_PERIOD / 2.0) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(play_button, "scale", Vector2.ONE, BREATH_PERIOD / 2.0) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+func _center_play_pivot() -> void:
+	play_button.pivot_offset = play_button.size / 2.0
+
+
+## Animación al aparecer el menú. Un Tween cambia propiedades poco a poco
+## (aquí, la transparencia y la caída de las letras). Solo toca cómo se ve,
+## nunca "disabled" ni "mouse_filter": un botón transparente sigue recibiendo
+## toques, así que se puede pulsar "Jugar" antes de que termine.
+## create_tween() ata el Tween a este nodo: si el menú se libera, se para solo.
+func _play_entrance() -> void:
+	var tween := create_tween()
+	if not intro:
+		# Vuelta desde una partida: solo un fundido breve de todo el menú.
+		modulate.a = 0.0
+		tween.tween_property(self, "modulate:a", 1.0, RETURN_FADE)
+		return
+	# Primera vez: las animaciones van en paralelo, cada una con su retraso.
+	tween.set_parallel(true)
+	for i in MenuLogo.LETTERS:
+		logo.set_drop(i, -LETTER_DROP)
+		# tween_method llama a la función con el valor intermedio en cada frame.
+		# TRANS_BACK + EASE_OUT pasa un poco del final y vuelve: el rebote.
+		tween.tween_method(func(value: float) -> void: logo.set_drop(i, value),
+			-LETTER_DROP, 0.0, LETTER_FALL) \
+			.set_delay(LETTER_DELAY * i) \
+			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	# El resto del contenido (récord, botones y selector) aparece con un fundido.
+	for child in logo.get_parent().get_children():
+		if child == logo:
+			continue
+		var item := child as CanvasItem
+		item.modulate.a = 0.0
+		tween.tween_property(item, "modulate:a", 1.0, CONTENT_FADE).set_delay(CONTENT_FADE_DELAY)
+
 
 ## Casillas del selector (los tests las usan para tocarlas).
 func swatches() -> Array[StyleSwatch]:
@@ -56,7 +129,7 @@ func swatches() -> Array[StyleSwatch]:
 func _on_style_chosen(style_id: String) -> void:
 	if StyleManager.select_start(style_id):
 		for swatch in _swatches:
-			swatch.queue_redraw()
+			swatch.refresh()
 
 
 ## Botón atrás de Android (o Esc en el PC): en el menú no hay nada que cerrar

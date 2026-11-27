@@ -17,6 +17,9 @@ var best_score: int = 0
 ## Pantalla que se está mostrando ahora (menú o juego).
 var current_screen: Control
 
+## Si ya se ha mostrado el menú con su animación de entrada en esta sesión.
+var _intro_played: bool = false
+
 ## Zona segura simulada (en píxeles de la ventana) para probar el notch en el PC.
 ## Vacía = sin simular. En una compilación de depuración, F9 la activa y desactiva.
 var simulated_safe_area: Rect2i = Rect2i()
@@ -37,6 +40,10 @@ func _ready() -> void:
 func show_menu() -> void:
 	var menu: MenuController = MenuScene.instantiate()
 	menu.best = best_score
+	# La entrada completa (el logo que cae) solo al abrir la app; al volver de
+	# una partida el menú aparece con un fundido breve.
+	menu.intro = not _intro_played
+	_intro_played = true
 	# "Continuar" solo aparece si hay una partida guardada válida.
 	menu.has_saved_game = SaveService.has_saved_game()
 	menu.play_pressed.connect(show_game.bind(false))
