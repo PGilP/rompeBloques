@@ -55,6 +55,17 @@ var is_over: bool = false
 ## new_game() y no cambia durante la partida; from_dict() lo restaura.
 var rotation_enabled: bool = false
 
+## Modo fantasía: si es true, new_game() crea la capa de fantasía (criaturas,
+## hechizos y runas). Se fija antes de new_game() y no cambia en la partida.
+var fantasy_enabled: bool = false
+
+## Capa de fantasía de la partida, o null si la partida no es de fantasía.
+var fantasy: FantasyState = null
+
+## Semilla para el azar de la capa de fantasía. -1 = al azar (partida normal);
+## los tests ponen un número para que todo sea repetible.
+var fantasy_seed: int = -1
+
 var generator: PieceGenerator
 
 
@@ -71,6 +82,13 @@ func new_game() -> void:
 	board.clear()
 	score.new_game()
 	is_over = false
+	# La capa de fantasía solo existe en las partidas de fantasía; en las demás
+	# se queda en null y nada de lo nuevo interviene.
+	if fantasy_enabled:
+		fantasy = FantasyState.new(fantasy_seed)
+		fantasy.reset()
+	else:
+		fantasy = null
 	board_changed.emit()
 	_emit_score()
 	_refill_tray()
@@ -94,6 +112,9 @@ func place_from_tray(slot: int, origin: Vector2i) -> bool:
 	var piece := tray_piece(slot)
 	if piece == null or not board.can_place(piece, origin):
 		return false
+	if fantasy != null:
+		_place_fantasy(slot, piece, origin)
+		return true
 
 	board.place(piece, origin)
 	var lines := board.find_full_lines()
@@ -187,6 +208,10 @@ func to_dict() -> Dictionary:
 		"tray": tray.duplicate(),
 		"rotation": rotation_enabled,
 	}
+	# Solo las partidas de fantasía llevan "fantasy": que esté o no es lo que
+	# dice al cargar si la partida es de fantasía.
+	if fantasy != null:
+		data["fantasy"] = fantasy.to_dict()
 	data.merge(score.to_dict())
 	return data
 
@@ -199,14 +224,15 @@ func from_dict(data: Dictionary) -> bool:
 	if ScoreModel.parse_count(data.get("version")) != SAVE_VERSION:
 		return false
 
-	# Tablero: 64 celdas con valores de 0 (vacía) a 7 (familia de color).
+	# Tablero: 64 celdas con valores de 0 (vacía) a 8 (familias de color 1-7 y
+	# el color neutro del modo fantasía).
 	var raw_cells: Variant = data.get("board")
 	if typeof(raw_cells) != TYPE_ARRAY or raw_cells.size() != BoardModel.SIZE * BoardModel.SIZE:
 		return false
 	var new_cells: Array[int] = []
 	for raw in raw_cells:
 		var value: int = ScoreModel.parse_count(raw)
-		if value < 0 or value > PieceCatalog.FAMILY_COUNT:
+		if value < 0 or value > PieceCatalog.Family.NEUTRAL:
 			return false
 		new_cells.append(value)
 
@@ -234,6 +260,14 @@ func from_dict(data: Dictionary) -> bool:
 	if typeof(raw_rotation) != TYPE_BOOL:
 		return false
 
+	# Capa de fantasía: opcional (las partidas sin fantasía, y todas las
+	# guardadas antes de existir el modo, no la tienen).
+	var new_fantasy: FantasyState = null
+	if data.has("fantasy"):
+		new_fantasy = FantasyState.from_dict(data["fantasy"])
+		if new_fantasy == null or not _fantasy_fits(new_fantasy, new_cells, new_tray):
+			return false
+
 	# La puntuación es lo último que se valida porque, si es válida, se aplica
 	# en el acto; así no queda nada a medias.
 	if not score.from_dict(data):
@@ -242,10 +276,31 @@ func from_dict(data: Dictionary) -> bool:
 	board.cells = new_cells
 	tray.assign(new_tray)
 	rotation_enabled = raw_rotation
+	fantasy = new_fantasy
+	fantasy_enabled = new_fantasy != null
 	is_over = false
 	board_changed.emit()
 	tray_changed.emit()
 	_emit_score()
+	return true
+
+
+## Comprueba que una capa de fantasía cuadra con el tablero y la bandeja que se
+## van a cargar: las criaturas y la piedra están en celdas neutras, las runas
+## en celdas ocupadas, y cada runa de la bandeja cae en una celda de su pieza.
+func _fantasy_fits(layer: FantasyState, cells: Array[int], new_tray: Array[String]) -> bool:
+	for cell in layer.creatures.keys() + layer.stones.keys():
+		if cells[cell.y * BoardModel.SIZE + cell.x] != PieceCatalog.Family.NEUTRAL:
+			return false
+	for cell in layer.runes:
+		if cells[cell.y * BoardModel.SIZE + cell.x] == BoardModel.EMPTY:
+			return false
+	for i in TRAY_SIZE:
+		var slot_rune: Dictionary = layer.tray_runes[i]
+		if slot_rune.is_empty():
+			continue
+		if new_tray[i].is_empty() or not slot_rune["cell"] in PieceCatalog.by_id(new_tray[i]).cells:
+			return false
 	return true
 
 
@@ -258,5 +313,101 @@ func _refill_tray() -> void:
 	var batch := generator.next_batch(board.fill_ratio())
 	for slot in TRAY_SIZE:
 		tray[slot] = batch[slot]
+		if fantasy != null:
+			fantasy.tray_runes[slot] = {}
 	tray_changed.emit()
 	check_game_over()
+
+
+# --- Jugadas del modo fantasía -----------------------------------------------
+
+## Coloca una pieza en una partida de fantasía. Ya se ha comprobado que cabe.
+## La runa de la pieza (si lleva) se queda en su celda del tablero.
+func _place_fantasy(slot: int, piece: PieceShape, origin: Vector2i) -> void:
+	board.place(piece, origin)
+	var slot_rune: Dictionary = fantasy.tray_runes[slot]
+	if not slot_rune.is_empty():
+		fantasy.runes[origin + slot_rune["cell"]] = slot_rune["type"]
+		fantasy.tray_runes[slot] = {}
+	tray[slot] = ""
+	fantasy.begin_turn()
+	_finish_fantasy_turn(piece.cell_count(), false)
+
+
+## Resuelve el resto de una jugada de fantasía, en el orden del diseño:
+## eliminar líneas (con golpes, runas y cadenas), puntuar, recompensas,
+## turno de las criaturas y aparición, reponer la bandeja y fin de partida.
+## Las líneas que ya estaban completas antes (por ejemplo, por el Limo) se
+## eliminan también aquí, porque solo las jugadas del jugador eliminan líneas.
+func _finish_fantasy_turn(cells_placed: int, is_spell: bool) -> void:
+	var lines := board.find_full_lines()
+	var rows: Array[int] = lines["rows"]
+	var cols: Array[int] = lines["cols"]
+	var line_cells := board.cells_in_lines(rows, cols)
+	var entries: Array = []
+	for cell in line_cells:
+		var by: String = FantasyState.BY_BOTH if cell.y in rows and cell.x in cols \
+			else (FantasyState.BY_ROW if cell.y in rows else FantasyState.BY_COL)
+		entries.append({"cell": cell, "by": by})
+	if not entries.is_empty():
+		fantasy._step({"type": "lines", "rows": rows, "cols": cols})
+	fantasy.resolve(board, entries)
+	var turn: Dictionary = fantasy._turn
+	if not rows.is_empty() or not cols.is_empty():
+		lines_cleared.emit(rows, cols)
+	board_changed.emit()
+
+	# Recompensas: hechizos de los Cofres (o puntos si el hueco está ocupado)
+	# y mordiscos de los mímicos a la bandeja.
+	for spell_type in turn["spells"]:
+		if fantasy.spell.is_empty():
+			fantasy.spell = spell_type
+		else:
+			turn["points"] += FantasyState.POINTS_SPARE_SPELL
+	for i in turn["bites"]:
+		_bite_tray()
+
+	var line_count: int = rows.size() + cols.size()
+	var board_empty: bool = line_count > 0 and board.is_empty()
+	var points: int = score.register_placement(cells_placed, line_cells.size(), line_count, board_empty,
+		turn["multiplier"], turn["points"], is_spell)
+
+	# Turno de las criaturas y aparición (después de los golpes: una criatura
+	# recién aparecida no recibe golpes de esta jugada).
+	fantasy.end_turn(board)
+	board_changed.emit()
+
+	placed.emit({
+		"cells_placed": cells_placed,
+		"rows": rows,
+		"cols": cols,
+		"cells_cleared": line_cells.size(),
+		"cleared": turn["cleared"],
+		"board_empty": board_empty,
+		"points": points,
+		"streak": score.streak,
+		"steps": turn["steps"],
+		"fantasy_points": turn["points"],
+	})
+	_emit_score()
+	if tray.all(func(id: String) -> bool: return id.is_empty()):
+		_refill_tray()
+	else:
+		tray_changed.emit()
+		check_game_over()
+	turn_finished.emit()
+
+
+## Mordisco de un mímico: vacía al azar uno de los huecos de la bandeja que
+## tengan pieza. Si no queda ninguno con pieza, no hace nada.
+func _bite_tray() -> void:
+	var filled: Array[int] = []
+	for slot in TRAY_SIZE:
+		if not tray[slot].is_empty():
+			filled.append(slot)
+	if filled.is_empty():
+		return
+	var slot: int = filled[fantasy.pick_index(filled.size())]
+	tray[slot] = ""
+	fantasy.tray_runes[slot] = {}
+	fantasy._step({"type": "bite", "slot": slot})

@@ -92,14 +92,14 @@ func test_perfil_se_guarda_y_se_restaura() -> void:
 	StyleManager.reset()
 	StyleManager.rotation.unlock("wood")
 	StyleManager.select_start("wood")
-	SaveService.best = 2400
+	SaveService.bests["classic"] = 2400
 	assert_true(SaveService.save_profile())
 
 	# "Reabrir la app": todo vuelve al estado inicial y se carga del disco.
 	StyleManager.reset()
-	SaveService.best = 0
+	SaveService.bests["classic"] = 0
 	assert_true(SaveService.load_profile())
-	assert_eq(SaveService.best, 2400)
+	assert_eq(SaveService.bests["classic"], 2400)
 	assert_true(StyleManager.is_unlocked("wood"))
 	assert_eq(StyleManager.selected_start.id, "wood")
 	StyleManager.reset()
@@ -114,9 +114,9 @@ func test_el_perfil_se_guarda_solo_al_cambiar_estilos_o_record() -> void:
 	assert_true(unlocked in SaveService.read_json(SaveService.profile_path())["unlocked"])
 
 	SaveService.update_best(777)
-	assert_eq(int(SaveService.read_json(SaveService.profile_path())["best"]), 777)
+	assert_eq(int(SaveService.read_json(SaveService.profile_path())["bests"]["classic"]), 777)
 	SaveService.update_best(100)
-	assert_eq(SaveService.best, 777, "un récord menor no lo sustituye")
+	assert_eq(SaveService.bests["classic"], 777, "un récord menor no lo sustituye")
 
 	StyleManager.rotation.unlock("jelly")
 	StyleManager.select_start("jelly")
@@ -128,7 +128,7 @@ func test_perfil_danado_da_record_0_y_solo_neon() -> void:
 	StyleManager.reset()
 	_write_raw(SaveService.profile_path(), "{ roto")
 	assert_false(SaveService.load_profile())
-	assert_eq(SaveService.best, 0)
+	assert_eq(SaveService.bests["classic"], 0)
 	assert_true(StyleManager.is_unlocked("neon"))
 	assert_false(StyleManager.is_unlocked("wood"))
 
@@ -138,13 +138,112 @@ func test_perfil_con_estilos_invalidos_no_se_aplica_a_medias() -> void:
 	SaveService.write_json(SaveService.profile_path(), {
 		"version": 1, "best": 5000, "unlocked": ["neon", "fantasma"], "selected_start": "neon"})
 	assert_false(SaveService.load_profile())
-	assert_eq(SaveService.best, 0, "el récord tampoco se aplica")
+	assert_eq(SaveService.bests["classic"], 0, "el récord tampoco se aplica")
 	SaveService.write_json(SaveService.profile_path(), {
 		"version": 1, "best": -3, "unlocked": ["neon"], "selected_start": "neon"})
 	assert_false(SaveService.load_profile())
 	SaveService.write_json(SaveService.profile_path(), {
 		"version": 2, "best": 3, "unlocked": ["neon"], "selected_start": "neon"})
 	assert_false(SaveService.load_profile(), "versión desconocida")
+
+
+# --- Récords por combinación de modos (change 11) ------------------------------
+
+func test_perfil_anterior_al_modo_fantasia() -> void:
+	# El perfil del HONOR antes del modo fantasía: récords sueltos.
+	StyleManager.reset()
+	SaveService.write_json(SaveService.profile_path(), {"version": 1, "best": 46343,
+		"best_rotation": 41393, "rotation_enabled": true, "unlocked": ["neon", "pastel", "wood"],
+		"selected_start": "wood"})
+	assert_true(SaveService.load_profile())
+	assert_eq(SaveService.best_for(false, false), 46343, "clásico")
+	assert_eq(SaveService.best_for(true, false), 41393, "con giro")
+	assert_eq(SaveService.best_for(false, true), 0, "fantasía")
+	assert_eq(SaveService.best_for(true, true), 0, "fantasía con giro")
+	# Al volver a guardar, el perfil queda en el formato nuevo.
+	assert_true(SaveService.save_profile())
+	var saved: Dictionary = SaveService.read_json(SaveService.profile_path())
+	assert_false(saved.has("best"), "ya no se escribe el campo suelto")
+	assert_eq(int(saved["bests"]["rotation"]), 41393)
+	StyleManager.reset()
+
+
+func test_los_cuatro_records_se_guardan_y_restauran() -> void:
+	StyleManager.reset()
+	SaveService.bests = {"classic": 100, "rotation": 200, "fantasy": 300, "fantasy_rotation": 400}
+	assert_true(SaveService.save_profile())
+	SaveService.bests = SaveService._empty_bests()
+	assert_true(SaveService.load_profile())
+	assert_eq(SaveService.bests, {"classic": 100, "rotation": 200, "fantasy": 300, "fantasy_rotation": 400})
+	StyleManager.reset()
+
+
+func test_update_best_solo_toca_su_combinacion() -> void:
+	StyleManager.reset()
+	SaveService.update_best(500, false, true)
+	assert_eq(SaveService.best_for(false, true), 500, "fantasía")
+	assert_eq(SaveService.best_for(true, true), 0, "fantasía con giro no cambia")
+	assert_eq(SaveService.best_for(false, false), 0, "clásico no cambia")
+	SaveService.update_best(300, false, true)
+	assert_eq(SaveService.best_for(false, true), 500, "uno menor no lo sustituye")
+	SaveService.update_best(700, true, true)
+	assert_eq(SaveService.best_for(true, true), 700)
+	var saved: Dictionary = SaveService.read_json(SaveService.profile_path())
+	assert_eq(int(saved["bests"]["fantasy"]), 500)
+	assert_eq(int(saved["bests"]["fantasy_rotation"]), 700)
+
+
+func test_records_invalidos_invalidan_el_perfil() -> void:
+	for bad in [{"bests": {"classic": -1}}, {"bests": {"fantasy": "mucho"}}, {"bests": [1, 2]},
+			{"best": -3}]:
+		StyleManager.reset()
+		var data: Dictionary = {"version": 1, "unlocked": ["neon", "wood"], "selected_start": "wood"}
+		data.merge(bad, true)
+		SaveService.write_json(SaveService.profile_path(), data)
+		assert_false(SaveService.load_profile(), str(bad))
+		assert_eq(SaveService.bests, SaveService._empty_bests(), str(bad) + ": récords a 0")
+		assert_false(StyleManager.is_unlocked("wood"), str(bad) + ": solo Neón")
+	StyleManager.reset()
+
+
+func test_interruptor_de_fantasia_y_tarjetas_vistas_se_guardan() -> void:
+	StyleManager.reset()
+	SaveService.fantasy_enabled = true
+	SaveService.fantasy_seen.assign(["golem", "bomb"])
+	assert_true(SaveService.save_profile())
+	SaveService.fantasy_enabled = false
+	SaveService.fantasy_seen.clear()
+	assert_true(SaveService.load_profile())
+	assert_true(SaveService.fantasy_enabled)
+	assert_eq(SaveService.fantasy_seen, ["golem", "bomb"] as Array[String])
+	StyleManager.reset()
+
+
+func test_perfil_sin_datos_de_fantasia() -> void:
+	StyleManager.reset()
+	SaveService.write_json(SaveService.profile_path(), {"version": 1, "best": 10,
+		"unlocked": ["neon"], "selected_start": "neon"})
+	assert_true(SaveService.load_profile())
+	assert_false(SaveService.fantasy_enabled, "interruptor apagado")
+	assert_eq(SaveService.fantasy_seen, [] as Array[String], "ninguna tarjeta vista")
+
+
+func test_datos_de_fantasia_invalidos_invalidan_el_perfil() -> void:
+	for bad in [{"fantasy_enabled": "sí"}, {"fantasy_enabled": 1}, {"fantasy_seen": "golem"},
+			{"fantasy_seen": ["golem", 3]}]:
+		StyleManager.reset()
+		var data: Dictionary = {"version": 1, "bests": {"classic": 50}, "unlocked": ["neon", "wood"],
+			"selected_start": "wood", "rotation_enabled": true, "fantasy_enabled": true,
+			"fantasy_seen": ["golem"]}
+		data.merge(bad, true)
+		SaveService.write_json(SaveService.profile_path(), data)
+		assert_false(SaveService.load_profile(), str(bad))
+		assert_eq(SaveService.bests, SaveService._empty_bests(), str(bad) + ": récords a 0")
+		assert_false(StyleManager.is_unlocked("wood"), str(bad) + ": solo Neón")
+		assert_false(SaveService.rotation_enabled, str(bad) + ": giro apagado")
+		assert_false(SaveService.fantasy_enabled, str(bad) + ": fantasía apagada")
+		assert_eq(SaveService.fantasy_seen, [] as Array[String], str(bad) + ": ninguna tarjeta")
+	StyleManager.reset()
 
 
 func test_perfil_anterior_al_modo_con_giro() -> void:
@@ -159,36 +258,36 @@ func test_perfil_anterior_al_modo_con_giro() -> void:
 
 func test_records_por_modo_e_interruptor_se_guardan_y_restauran() -> void:
 	StyleManager.reset()
-	SaveService.best = 2000
-	SaveService.best_rotation = 1200
+	SaveService.bests["classic"] = 2000
+	SaveService.bests["rotation"] = 1200
 	SaveService.rotation_enabled = true
 	assert_true(SaveService.save_profile())
 
-	SaveService.best = 0
-	SaveService.best_rotation = 0
+	SaveService.bests["classic"] = 0
+	SaveService.bests["rotation"] = 0
 	SaveService.rotation_enabled = false
 	assert_true(SaveService.load_profile())
-	assert_eq(SaveService.best, 2000)
-	assert_eq(SaveService.best_rotation, 1200)
+	assert_eq(SaveService.bests["classic"], 2000)
+	assert_eq(SaveService.bests["rotation"], 1200)
 	assert_true(SaveService.rotation_enabled)
 	StyleManager.reset()
 
 
 func test_update_best_solo_toca_el_record_de_su_modo() -> void:
 	StyleManager.reset()
-	SaveService.best = 2000
-	SaveService.best_rotation = 500
+	SaveService.bests["classic"] = 2000
+	SaveService.bests["rotation"] = 500
 	SaveService.update_best(900, true)
-	assert_eq(SaveService.best_rotation, 900, "sube el récord con giro")
-	assert_eq(SaveService.best, 2000, "el clásico no cambia")
+	assert_eq(SaveService.bests["rotation"], 900, "sube el récord con giro")
+	assert_eq(SaveService.bests["classic"], 2000, "el clásico no cambia")
 	SaveService.update_best(800, true)
-	assert_eq(SaveService.best_rotation, 900, "uno menor no lo sustituye")
+	assert_eq(SaveService.bests["rotation"], 900, "uno menor no lo sustituye")
 	SaveService.update_best(2100, false)
-	assert_eq(SaveService.best, 2100)
-	assert_eq(SaveService.best_rotation, 900)
+	assert_eq(SaveService.bests["classic"], 2100)
+	assert_eq(SaveService.bests["rotation"], 900)
 	var saved: Dictionary = SaveService.read_json(SaveService.profile_path())
-	assert_eq(int(saved["best"]), 2100)
-	assert_eq(int(saved["best_rotation"]), 900)
+	assert_eq(int(saved["bests"]["classic"]), 2100)
+	assert_eq(int(saved["bests"]["rotation"]), 900)
 
 
 func test_datos_de_giro_invalidos_invalidan_el_perfil() -> void:
@@ -200,8 +299,8 @@ func test_datos_de_giro_invalidos_invalidan_el_perfil() -> void:
 		data.merge(bad, true)
 		SaveService.write_json(SaveService.profile_path(), data)
 		assert_false(SaveService.load_profile(), str(bad))
-		assert_eq(SaveService.best, 0, str(bad) + ": récord clásico a 0")
-		assert_eq(SaveService.best_rotation, 0, str(bad) + ": récord con giro a 0")
+		assert_eq(SaveService.bests["classic"], 0, str(bad) + ": récord clásico a 0")
+		assert_eq(SaveService.bests["rotation"], 0, str(bad) + ": récord con giro a 0")
 		assert_false(SaveService.rotation_enabled, str(bad) + ": interruptor apagado")
 		assert_false(StyleManager.is_unlocked("wood"), str(bad) + ": solo Neón")
 	StyleManager.reset()
@@ -250,7 +349,7 @@ func test_estilo_desconocido_en_la_partida_se_rechaza() -> void:
 
 func test_partida_danada_se_borra_al_cargar_y_conserva_el_perfil() -> void:
 	StyleManager.reset()
-	SaveService.best = 900
+	SaveService.bests["classic"] = 900
 	StyleManager.rotation.unlock("wood")
 	StyleManager.select_start("wood")
 	SaveService.save_profile()
@@ -260,7 +359,7 @@ func test_partida_danada_se_borra_al_cargar_y_conserva_el_perfil() -> void:
 	SaveService.load_all()
 	assert_false(SaveService.has_saved_game())
 	assert_false(FileAccess.file_exists(SaveService.game_path()), "el archivo dañado se borra")
-	assert_eq(SaveService.best, 900, "el récord se conserva")
+	assert_eq(SaveService.bests["classic"], 900, "el récord se conserva")
 	assert_true(StyleManager.is_unlocked("wood"))
 	StyleManager.reset()
 
@@ -308,8 +407,8 @@ func test_el_record_nuevo_se_guarda_en_el_perfil() -> void:
 	state.new_game()
 	SaveService.attach(state)
 	state.place_from_tray(0, Vector2i(2, 2))
-	assert_true(SaveService.best > 0)
-	assert_eq(int(SaveService.read_json(SaveService.profile_path())["best"]), SaveService.best)
+	assert_true(SaveService.bests["classic"] > 0)
+	assert_eq(int(SaveService.read_json(SaveService.profile_path())["bests"]["classic"]), SaveService.bests["classic"])
 	SaveService.detach()
 
 

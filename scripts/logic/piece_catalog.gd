@@ -17,9 +17,12 @@ class_name PieceCatalog
 extends RefCounted
 
 ## Familias de color. Empiezan en 1 porque en el tablero el 0 significa "vacía".
-enum Family { DOT = 1, LINE, SQUARE, CORNER, L, T, SZ }
+## NEUTRAL no es la familia de ninguna pieza: es el color de las celdas del
+## modo fantasía que no vienen de una pieza (criaturas, piedra y los bloques
+## que deja Purificar).
+enum Family { DOT = 1, LINE, SQUARE, CORNER, L, T, SZ, NEUTRAL }
 
-## Número de familias de color.
+## Número de familias de color de las piezas (sin contar NEUTRAL).
 const FAMILY_COUNT: int = 7
 
 ## Definición de las piezas: [id, familia, grupo, dibujo].

@@ -43,9 +43,17 @@ enum Painter { NEON, PASTEL, PIXEL, WOOD, JELLY }
 ## en el orden de PieceCatalog.Family.
 @export var family_colors: PackedColorArray = PackedColorArray()
 
+## Color de las celdas neutras del modo fantasía (criaturas, piedra y bloques
+## purificados). Un gris que no se confunde con ninguna familia; cada estilo
+## puede cambiarlo en su archivo .tres.
+@export var neutral_color: Color = Color(0.56, 0.56, 0.6)
 
-## Color de una familia de pieza (los valores de PieceCatalog.Family, de 1 a 7).
+
+## Color de una familia (los valores de PieceCatalog.Family: de 1 a 7 las
+## piezas, y NEUTRAL el color neutro del modo fantasía).
 func family_color(family: int) -> Color:
+	if family == PieceCatalog.Family.NEUTRAL:
+		return neutral_color
 	var index: int = family - 1
 	if index < 0 or index >= family_colors.size():
 		return Color.MAGENTA   # color de aviso: algo va mal con los datos

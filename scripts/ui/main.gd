@@ -66,7 +66,7 @@ func show_game(resume: bool = false) -> void:
 func _on_menu_requested() -> void:
 	if current_screen is GameController:
 		var game_state: GameState = (current_screen as GameController).state
-		SaveService.update_best(game_state.score.best, game_state.rotation_enabled)
+		SaveService.update_best(game_state.score.best, game_state.rotation_enabled, game_state.fantasy_enabled)
 	show_menu()
 
 

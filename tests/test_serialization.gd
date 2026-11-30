@@ -102,8 +102,8 @@ func test_datos_invalidos_se_rechazan_sin_modificar_el_estado() -> void:
 	_assert_rejected(d, "63 celdas")
 
 	d = good.duplicate(true)
-	d["board"][10] = 8
-	_assert_rejected(d, "celda con valor 8")
+	d["board"][10] = 9
+	_assert_rejected(d, "celda con valor 9")
 
 	d = good.duplicate(true)
 	d["board"][10] = -1
@@ -188,6 +188,84 @@ func test_modo_que_no_es_booleano_se_rechaza() -> void:
 	_assert_rejected(data, "modo como texto")
 	data["rotation"] = 1
 	_assert_rejected(data, "modo como número")
+
+
+# --- Modo fantasía (change 11) -----------------------------------------------
+
+## Partida de fantasía a medias, con un poco de todo.
+func _fantasy_mid_game() -> GameState:
+	var state := GameState.new()
+	state.fantasy_enabled = true
+	state.fantasy_seed = 123
+	state.new_game()
+	state.tray.assign(["t_up", "", "line3_h"])
+	var f := state.fantasy
+	f.add_creature(state.board, Vector2i(1, 1), FantasyState.GOLEM)
+	f.creatures[Vector2i(1, 1)]["hits"] = 1   # agrietado
+	f.add_creature(state.board, Vector2i(5, 2), FantasyState.CLOCK, 2)
+	f.add_creature(state.board, Vector2i(6, 6), FantasyState.SLIME)
+	f.add_creature(state.board, Vector2i(6, 7), FantasyState.SLIME)
+	f.add_creature(state.board, Vector2i(0, 7), FantasyState.CHEST, 0, true)
+	f.add_stone(state.board, Vector2i(3, 4))
+	state.board.set_cell(2, 2, PieceCatalog.Family.T)
+	f.runes[Vector2i(2, 2)] = FantasyState.FIRE
+	f.tray_runes[2] = {"cell": Vector2i(0, 0), "type": FantasyState.CROSS}
+	f.spell = FantasyState.BOMB
+	f.placements = 17
+	f.frost_left = 2
+	f.turns_to_spawn = 3
+	f.since_chest = 1
+	f.slime_timer = 2
+	f.pick_index(10)   # mueve el azar para que no esté en su estado inicial
+	return state
+
+
+func test_partida_de_fantasia_se_guarda_y_restaura() -> void:
+	var original := _fantasy_mid_game()
+	var parsed: Variant = JSON.parse_string(JSON.stringify(original.to_dict()))
+	var restored := GameState.new()
+	assert_true(restored.from_dict(parsed))
+	assert_true(restored.fantasy_enabled, "sigue siendo de fantasía")
+	assert_eq(restored.to_dict(), original.to_dict(), "estado idéntico")
+	assert_eq(restored.fantasy.creatures[Vector2i(1, 1)]["hits"], 1, "Golem agrietado")
+	assert_eq(restored.fantasy.creatures[Vector2i(5, 2)]["count"], 2, "Reloj en 2")
+	assert_eq(restored.fantasy.spell, FantasyState.BOMB, "Bomba en el hueco")
+	# El azar sigue igual: las próximas decisiones coinciden.
+	var next_original: Array[int] = []
+	var next_restored: Array[int] = []
+	for i in 10:
+		next_original.append(original.fantasy.pick_index(64))
+		next_restored.append(restored.fantasy.pick_index(64))
+	assert_eq(next_restored, next_original)
+
+
+func test_partida_sin_fantasia_carga_sin_capa() -> void:
+	var restored := GameState.new()
+	restored.fantasy_enabled = true
+	assert_true(restored.from_dict(_mid_game().to_dict()))
+	assert_false(restored.fantasy_enabled)
+	assert_eq(restored.fantasy, null)
+	assert_false(_mid_game().to_dict().has("fantasy"), "sin fantasía no se guarda la capa")
+
+
+func test_capa_de_fantasia_danada_se_rechaza() -> void:
+	var good: Dictionary = JSON.parse_string(JSON.stringify(_fantasy_mid_game().to_dict()))
+	var cases: Array = [
+		["no es un diccionario", func(d: Dictionary) -> void: d["fantasy"] = "x"],
+		["criatura desconocida", func(d: Dictionary) -> void: d["fantasy"]["creatures"][0]["type"] = "dragon"],
+		["criatura fuera del tablero", func(d: Dictionary) -> void: d["fantasy"]["creatures"][0]["x"] = 9],
+		["golpes de más", func(d: Dictionary) -> void: d["fantasy"]["creatures"][0]["hits"] = 2],
+		["criatura en una celda vacía", func(d: Dictionary) -> void: d["board"][d["fantasy"]["creatures"][0]["y"] * 8 + d["fantasy"]["creatures"][0]["x"]] = 0],
+		["runa desconocida", func(d: Dictionary) -> void: d["fantasy"]["runes"][0]["type"] = "hielo"],
+		["runa fuera de su pieza", func(d: Dictionary) -> void: d["fantasy"]["tray_runes"][2]["y"] = 2],
+		["hechizo desconocido", func(d: Dictionary) -> void: d["fantasy"]["spell"] = "meteoro"],
+		["colocaciones negativas", func(d: Dictionary) -> void: d["fantasy"]["placements"] = -1],
+		["semilla que no es texto", func(d: Dictionary) -> void: d["fantasy"]["seed"] = 5],
+	]
+	for case in cases:
+		var d: Dictionary = good.duplicate(true)
+		case[1].call(d)
+		_assert_rejected(d, case[0])
 
 
 func test_un_diccionario_vacio_se_rechaza() -> void:

@@ -176,7 +176,7 @@ func test_tocar_un_bloqueado_no_cambia_nada() -> void:
 
 func test_el_menu_muestra_el_record() -> void:
 	await _open()
-	SaveService.best = 1234
+	SaveService.bests["classic"] = 1234
 	_main.show_menu()
 	await tree.process_frame
 	assert_eq(_menu().best_label.text, "Récord: 1234")
@@ -187,8 +187,8 @@ func test_el_menu_muestra_el_record() -> void:
 
 func test_el_interruptor_arranca_como_en_el_perfil() -> void:
 	StyleManager.reset()
-	SaveService.best = 2000
-	SaveService.best_rotation = 700
+	SaveService.bests["classic"] = 2000
+	SaveService.bests["rotation"] = 700
 	SaveService.rotation_enabled = true
 	SaveService.save_profile()
 	await _open()
@@ -206,8 +206,8 @@ func test_el_interruptor_arranca_apagado_sin_perfil() -> void:
 
 func test_cambiar_el_interruptor_cambia_el_record_y_lo_guarda() -> void:
 	StyleManager.reset()
-	SaveService.best = 2000
-	SaveService.best_rotation = 700
+	SaveService.bests["classic"] = 2000
+	SaveService.bests["rotation"] = 700
 	SaveService.save_profile()
 	await _open()
 	assert_eq(_menu().best_label.text, "Récord: 2000")

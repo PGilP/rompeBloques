@@ -44,18 +44,24 @@ func new_game() -> void:
 ##   cells_cleared: celdas eliminadas (una celda en un cruce cuenta una vez).
 ##   lines_cleared: filas + columnas eliminadas a la vez.
 ##   board_empty:   si el tablero ha quedado vacío tras eliminar líneas.
-func register_placement(cells_placed: int, cells_cleared: int, lines_cleared: int, board_empty: bool) -> int:
-	var points: int = cells_placed * POINTS_PER_PLACED_CELL
+## Solo para el modo fantasía (los demás modos usan los valores por defecto):
+##   line_multiplier: multiplica los puntos de líneas (runas de Oro).
+##   extra_points:    puntos de criaturas, Cofres... sin ningún multiplicador.
+##   is_spell:        la jugada es un hechizo; si no elimina líneas, no
+##                    cuenta como fallo para la racha.
+func register_placement(cells_placed: int, cells_cleared: int, lines_cleared: int, board_empty: bool,
+		line_multiplier: int = 1, extra_points: int = 0, is_spell: bool = false) -> int:
+	var points: int = cells_placed * POINTS_PER_PLACED_CELL + extra_points
 
 	if lines_cleared > 0:
 		# La racha sube antes de calcular: la primera línea multiplica por 1,
 		# la segunda colocación seguida con líneas por 2, etc.
 		streak += 1
 		misses = 0
-		points += POINTS_PER_CLEARED_CELL * cells_cleared * lines_cleared * streak
+		points += POINTS_PER_CLEARED_CELL * cells_cleared * lines_cleared * streak * line_multiplier
 		if board_empty:
 			points += EMPTY_BOARD_BONUS
-	else:
+	elif not is_spell:
 		misses += 1
 		if misses >= MISSES_TO_BREAK_STREAK:
 			streak = 0

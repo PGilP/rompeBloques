@@ -27,15 +27,24 @@ const GAME_FILE: String = "current_game.json"
 ## temporal con use_test_directory() para no tocar nunca el perfil real.
 var base_dir: String = "user://"
 
-## Récord del modo clásico. En el JSON se sigue llamando "best", como antes de
-## existir el modo con giro: así los perfiles antiguos se leen sin cambios.
-var best: int = 0
+## Claves de los récords: una por cada combinación de los interruptores
+## "Girar piezas" y "Modo fantasía".
+const BEST_KEYS: Array[String] = ["classic", "rotation", "fantasy", "fantasy_rotation"]
 
-## Récord del modo con giro.
-var best_rotation: int = 0
+## Récord de cada combinación de modos (clave de BEST_KEYS -> puntos). En el
+## JSON se guarda igual, como "bests". Los perfiles antiguos traían "best" y
+## "best_rotation" sueltos; load_profile() los convierte.
+var bests: Dictionary = _empty_bests()
 
 ## Posición del interruptor "Girar piezas" del menú (true = modo con giro).
 var rotation_enabled: bool = false
+
+## Posición del interruptor "Modo fantasía" del menú.
+var fantasy_enabled: bool = false
+
+## Tarjetas de la primera vez que el jugador ya ha visto (ids de criaturas,
+## hechizos y runas). Una tarjeta vista no vuelve a salir.
+var fantasy_seen: Array[String] = []
 
 ## ¿Hay una partida guardada y válida? (la comprueba load_all y se mantiene al día)
 var _has_saved_game: bool = false
@@ -126,30 +135,48 @@ func load_all() -> void:
 ## y el interruptor ANTES de aplicar los estilos para que un perfil dañado no
 ## se aplique a medias.
 ##
-## "best_rotation" y "rotation_enabled" son opcionales: los perfiles guardados
-## antes de existir el modo con giro no los tienen, y se leen con 0 y false.
-## Si están, tienen que ser válidos; si no, el perfil entero se descarta.
+## Los récords pueden venir de dos formas:
+##   - "bests": {"classic": .., "rotation": .., "fantasy": .., "fantasy_rotation": ..}
+##     (formato actual; una clave que falta cuenta como 0).
+##   - "best" y "best_rotation" sueltos: perfiles guardados antes del modo
+##     fantasía (y "best" solo, antes del modo con giro). Se convierten a
+##     "bests" con los récords de fantasía a 0.
+## "rotation_enabled", "fantasy_enabled" y "fantasy_seen" son opcionales
+## (false, false y lista vacía si faltan). Si algo está pero no es válido, el
+## perfil entero se descarta.
 func load_profile() -> bool:
-	best = 0
-	best_rotation = 0
+	bests = _empty_bests()
 	rotation_enabled = false
+	fantasy_enabled = false
+	fantasy_seen = []
 	var data: Variant = read_json(profile_path())
 	if data == null:
 		return false
-	var saved_best: int = ScoreModel.parse_count(data.get("best"))
-	if ScoreModel.parse_count(data.get("version")) != SAVE_VERSION or saved_best < 0:
+	if ScoreModel.parse_count(data.get("version")) != SAVE_VERSION:
 		return false
-	var saved_best_rotation: int = ScoreModel.parse_count(data.get("best_rotation", 0))
-	if saved_best_rotation < 0:
+	var saved_bests: Variant = _parse_bests(data)
+	if saved_bests == null:
 		return false
 	var saved_rotation_enabled: Variant = data.get("rotation_enabled", false)
 	if typeof(saved_rotation_enabled) != TYPE_BOOL:
 		return false
+	var saved_fantasy_enabled: Variant = data.get("fantasy_enabled", false)
+	if typeof(saved_fantasy_enabled) != TYPE_BOOL:
+		return false
+	var raw_seen: Variant = data.get("fantasy_seen", [])
+	if typeof(raw_seen) != TYPE_ARRAY:
+		return false
+	var saved_seen: Array[String] = []
+	for item in raw_seen:
+		if typeof(item) != TYPE_STRING:
+			return false
+		saved_seen.append(item)
 	if not StyleManager.from_dict(data):
 		return false
-	best = saved_best
-	best_rotation = saved_best_rotation
+	bests = saved_bests
 	rotation_enabled = saved_rotation_enabled
+	fantasy_enabled = saved_fantasy_enabled
+	fantasy_seen = saved_seen
 	# El menú se abre con el estilo elegido, no con el de la última partida.
 	StyleManager.apply_selected()
 	return true
@@ -178,29 +205,64 @@ func save_profile() -> bool:
 	var styles: Dictionary = StyleManager.to_dict()
 	return write_json(profile_path(), {
 		"version": SAVE_VERSION,
-		"best": best,
-		"best_rotation": best_rotation,
+		"bests": bests.duplicate(),
 		"rotation_enabled": rotation_enabled,
+		"fantasy_enabled": fantasy_enabled,
+		"fantasy_seen": fantasy_seen.duplicate(),
 		"unlocked": styles["unlocked"],
 		"selected_start": styles["selected_start"],
 	})
 
 
-## Récord de un modo: rotation = false es el clásico y true el modo con giro.
-func best_for(rotation: bool) -> int:
-	return best_rotation if rotation else best
+## Clave del récord de una combinación de modos (ver BEST_KEYS).
+static func best_key(rotation: bool, fantasy: bool) -> String:
+	if fantasy:
+		return "fantasy_rotation" if rotation else "fantasy"
+	return "rotation" if rotation else "classic"
 
 
-## Apunta un récord nuevo en el modo indicado (si es mayor que el guardado de
-## ese modo) y guarda el perfil. El récord del otro modo no se toca.
-func update_best(value: int, rotation: bool = false) -> void:
-	if value <= best_for(rotation):
+## Récord de una combinación de modos: con o sin giro, con o sin fantasía.
+func best_for(rotation: bool, fantasy: bool = false) -> int:
+	return bests[best_key(rotation, fantasy)]
+
+
+## Apunta un récord nuevo en la combinación indicada (si es mayor que el
+## guardado de esa combinación) y guarda el perfil. Los demás no se tocan.
+func update_best(value: int, rotation: bool = false, fantasy: bool = false) -> void:
+	if value <= best_for(rotation, fantasy):
 		return
-	if rotation:
-		best_rotation = value
-	else:
-		best = value
+	bests[best_key(rotation, fantasy)] = value
 	save_profile()
+
+
+## Los 4 récords a 0.
+static func _empty_bests() -> Dictionary:
+	var result: Dictionary = {}
+	for key in BEST_KEYS:
+		result[key] = 0
+	return result
+
+
+## Lee los récords de un perfil (formato actual o antiguo). Devuelve el
+## diccionario con las 4 claves, o null si algún récord no es válido.
+func _parse_bests(data: Dictionary) -> Variant:
+	var result: Dictionary = _empty_bests()
+	if data.has("bests"):
+		var raw: Variant = data["bests"]
+		if typeof(raw) != TYPE_DICTIONARY:
+			return null
+		for key in BEST_KEYS:
+			var value: int = ScoreModel.parse_count(raw.get(key, 0))
+			if value < 0:
+				return null
+			result[key] = value
+		return result
+	# Formato antiguo: "best" es obligatorio y "best_rotation", opcional.
+	result["classic"] = ScoreModel.parse_count(data.get("best"))
+	result["rotation"] = ScoreModel.parse_count(data.get("best_rotation", 0))
+	if result["classic"] < 0 or result["rotation"] < 0:
+		return null
+	return result
 
 
 # --- Partida en curso --------------------------------------------------------
@@ -273,20 +335,20 @@ func detach() -> void:
 ## (No se usa la señal "placed": se emite antes de vaciar el hueco de la
 ## bandeja y se guardaría la pieza ya colocada como si siguiera ahí.)
 func _on_turn_finished() -> void:
-	update_best(_active_state.score.best, _active_state.rotation_enabled)
+	update_best(_active_state.score.best, _active_state.rotation_enabled, _active_state.fantasy_enabled)
 	save_game(_active_state)
 
 
 ## La partida ha terminado: se apunta el récord y se borra la partida guardada.
 func _on_game_over(_score: int, game_best: int, _is_new_best: bool) -> void:
-	update_best(game_best, _active_state.rotation_enabled)
+	update_best(game_best, _active_state.rotation_enabled, _active_state.fantasy_enabled)
 	delete_game()
 
 
 ## Guarda ahora mismo todo lo que haya en juego.
 func save_now() -> void:
 	if _active_state != null:
-		update_best(_active_state.score.best, _active_state.rotation_enabled)
+		update_best(_active_state.score.best, _active_state.rotation_enabled, _active_state.fantasy_enabled)
 		save_game(_active_state)
 	save_profile()
 
@@ -312,9 +374,10 @@ func _notification(what: int) -> void:
 func use_test_directory(dir: String) -> void:
 	detach()
 	base_dir = dir
-	best = 0
-	best_rotation = 0
+	bests = _empty_bests()
 	rotation_enabled = false
+	fantasy_enabled = false
+	fantasy_seen = []
 	_has_saved_game = false
 	DirAccess.make_dir_recursive_absolute(dir)
 	for file_name in DirAccess.get_files_at(dir):

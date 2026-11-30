@@ -134,8 +134,8 @@ func test_partida_con_giro_usa_y_actualiza_solo_su_record() -> void:
 	assert_true(_game().game_over_layer.visible)
 	assert_eq(_game().final_best_label.text, "Récord: 900")
 	assert_true(_game().new_best_label.visible, "¡Nuevo récord! en el modo con giro")
-	assert_eq(SaveService.best_rotation, 900, "sube el récord con giro")
-	assert_eq(SaveService.best, 2000, "el récord clásico no cambia")
+	assert_eq(SaveService.bests["rotation"], 900, "sube el récord con giro")
+	assert_eq(SaveService.bests["classic"], 2000, "el récord clásico no cambia")
 	_close()
 
 
@@ -308,8 +308,8 @@ func _play() -> void:
 func _reopen_app() -> void:
 	_close()
 	StyleManager.reset()
-	SaveService.best = 0
-	SaveService.best_rotation = 0
+	SaveService.bests["classic"] = 0
+	SaveService.bests["rotation"] = 0
 	SaveService.rotation_enabled = false
 
 
@@ -342,7 +342,7 @@ func _end_game() -> void:
 ## si la app se hubiera cerrado así. main.tscn lo leerá al abrirse.
 func _save_profile(best: int, best_rotation: int, rotation_enabled: bool) -> void:
 	StyleManager.reset()
-	SaveService.best = best
-	SaveService.best_rotation = best_rotation
+	SaveService.bests["classic"] = best
+	SaveService.bests["rotation"] = best_rotation
 	SaveService.rotation_enabled = rotation_enabled
 	SaveService.save_profile()
