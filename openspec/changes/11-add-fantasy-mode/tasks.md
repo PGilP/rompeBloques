@@ -53,10 +53,10 @@ Comando para ejecutar todos los tests headless (se usa en muchas tareas):
 
 ## 9. Dibujos de los otros estilos
 
-- [ ] 9.1 Dibujar en Minimalista pastel las 4 criaturas, la piedra, los 4 hechizos, las 4 runas y el bloque neutro. Verificar con F6 en la galería que todo se distingue y se lee (el mímico también), y con F5 en una partida
-- [ ] 9.2 Lo mismo en Pixel art retro. Verificar igual que en 9.1
-- [ ] 9.3 Lo mismo en Madera. Verificar igual que en 9.1
-- [ ] 9.4 Lo mismo en Gominolas. Verificar igual que en 9.1
+- [x] 9.1 Dibujar en Minimalista pastel las 4 criaturas, la piedra, los 4 hechizos, las 4 runas y el bloque neutro. Verificar con F6 en la galería que todo se distingue y se lee (el mímico también), y con F5 en una partida
+- [x] 9.2 Lo mismo en Pixel art retro. Verificar igual que en 9.1
+- [x] 9.3 Lo mismo en Madera. Verificar igual que en 9.1
+- [x] 9.4 Lo mismo en Gominolas. Verificar igual que en 9.1
 
 ## 10. Cierre
 

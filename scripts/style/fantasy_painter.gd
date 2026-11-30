@@ -79,8 +79,12 @@ static func draw_spell(canvas: CanvasItem, rect: Rect2, spell: String, vertical:
 static func draw_rune(canvas: CanvasItem, rect: Rect2, rune: String, style: ArtStyle) -> void:
 	var inner := rect.grow(-rect.size.x * 0.2)
 	var color := _tint(rune, style)
-	# Un disco oscuro detrás para que la runa se lea sobre cualquier color.
-	_disc(canvas, inner.get_center(), inner.size.x * 0.5, Color(0, 0, 0, 0.45))
+	# Un disco detrás para que la runa se lea sobre cualquier color: oscuro en
+	# Neón y Píxel, y claro en Pastel, Gominolas y Madera (en Madera la runa es
+	# un surco oscuro tallado y sobre un disco oscuro no se vería).
+	var light_style: bool = style.painter in [ArtStyle.Painter.PASTEL, ArtStyle.Painter.JELLY, ArtStyle.Painter.WOOD]
+	var backdrop := Color(1, 1, 1, 0.6) if light_style else Color(0, 0, 0, 0.45)
+	_disc(canvas, inner.get_center(), inner.size.x * 0.5, backdrop, style)
 	match rune:
 		FantasyState.GOLD:
 			_ring(canvas, inner.get_center(), inner.size.x * 0.34, color, style)
@@ -115,7 +119,7 @@ static func _glyph_slime(canvas: CanvasItem, rect: Rect2, color: Color, style: A
 	var fill := color
 	fill.a *= 0.55
 	canvas.draw_colored_polygon(points, fill)
-	_disc(canvas, center, radius, fill)
+	_disc(canvas, center, radius, fill, style)
 	_ring(canvas, center, radius, color, style)
 
 
@@ -147,7 +151,7 @@ static func _glyph_chest(canvas: CanvasItem, rect: Rect2, color: Color, style: A
 
 static func _glyph_bomb(canvas: CanvasItem, rect: Rect2, color: Color, style: ArtStyle) -> void:
 	var center := _at(rect, Vector2(0.46, 0.58))
-	_disc(canvas, center, rect.size.x * 0.26, Color(color, color.a * 0.5))
+	_disc(canvas, center, rect.size.x * 0.26, Color(color, color.a * 0.5), style)
 	_ring(canvas, center, rect.size.x * 0.26, color, style)
 	_line(canvas, _at(rect, Vector2(0.62, 0.36)), _at(rect, Vector2(0.76, 0.2)), color, style)
 	_dot(canvas, _at(rect, Vector2(0.78, 0.18)), rect.size.x * 0.05, Color("fff27a"), style)
@@ -217,35 +221,98 @@ static func _arrow_head(canvas: CanvasItem, rect: Rect2, tip: Vector2, from: Vec
 
 # --- Trazos según el estilo ---------------------------------------------------
 
-## Color de cada cosa en el estilo. En Neón se usa tal cual; en los demás
-## estilos, mientras no tengan dibujo propio, se mezcla con el color de texto
-## del estilo para que no desentone.
+## Cada estilo traza los símbolos a su manera. Todo dibujo de un símbolo pasa
+## por _polyline, _ring, _dot y _disc, así que basta con que estas cuatro
+## funciones sepan pintar en cada estilo:
+##   Neón:      línea brillante con un halo transparente debajo.
+##   Pastel:    trazo suave y redondeado, sin halo, colores apagados.
+##   Píxel:     todo hecho con cuadraditos alineados a una rejilla.
+##   Madera:    tallado: un surco oscuro con un filo de luz debajo.
+##   Gominolas: trazo grueso de caramelo con un reflejo blanco encima.
+
+## Color de cada cosa según el estilo: la misma "idea" de color (el limo
+## verde, el fuego naranja...) adaptada a la paleta de cada estilo.
 static func _tint(key: String, style: ArtStyle) -> Color:
 	var base: Color = COLORS.get(key, style.text_color)
-	if style.painter == ArtStyle.Painter.NEON:
-		return base
-	return base.lerp(style.text_color, 0.35)
+	# En los estilos de bloque neutro claro (Pastel, Madera y Gominolas), los
+	# colores muy claros (la Escarcha, Purificar...) se oscurecen para que
+	# contrasten. En Neón y Píxel el bloque es oscuro o medio y no hace falta.
+	var light_block: bool = style.painter in [ArtStyle.Painter.PASTEL, ArtStyle.Painter.WOOD, ArtStyle.Painter.JELLY]
+	if light_block and base.get_luminance() > 0.55:
+		base = base.darkened(0.4)
+	match style.painter:
+		ArtStyle.Painter.PASTEL:
+			# Algo más apagado y oscuro, como el resto del estilo.
+			return Color.from_hsv(base.h, base.s * 0.75, minf(base.v, 0.6))
+		ArtStyle.Painter.PIXEL:
+			return base   # colores vivos de consola antigua
+		ArtStyle.Painter.WOOD:
+			# Tonos tierra: se mezclan con un marrón oscuro.
+			return base.lerp(Color("4a2c14"), 0.3)
+		ArtStyle.Painter.JELLY:
+			return Color.from_hsv(base.h, minf(base.s * 1.1, 1.0), minf(base.v * 1.05, 1.0))
+	return base
 
 
 static func _line(canvas: CanvasItem, a: Vector2, b: Vector2, color: Color, style: ArtStyle) -> void:
 	_polyline(canvas, PackedVector2Array([a, b]), color, style)
 
 
-## Todos los trazos pasan por aquí: en Neón llevan un halo debajo (la misma
-## línea más gruesa y transparente), que es lo que da el brillo.
+## Grosor del trazo para un conjunto de puntos: proporcional al tamaño de la
+## figura (su caja), con un mínimo y un máximo.
+static func _stroke_width(points: PackedVector2Array) -> float:
+	var box := Rect2(points[0], Vector2.ZERO)
+	for p in points:
+		box = box.expand(p)
+	return clampf(maxf(box.size.x, box.size.y) * 0.09, 2.0, 6.0)
+
+
 static func _polyline(canvas: CanvasItem, points: PackedVector2Array, color: Color, style: ArtStyle) -> void:
-	var span: float = points[0].distance_to(points[points.size() - 1])
-	var width: float = clampf(span * 0.09, 2.0, 6.0)
-	if style.painter == ArtStyle.Painter.NEON:
-		canvas.draw_polyline(points, Color(color, color.a * 0.25), width * 2.6, true)
-	canvas.draw_polyline(points, color, width, true)
+	var width: float = _stroke_width(points)
+	match style.painter:
+		ArtStyle.Painter.NEON:
+			canvas.draw_polyline(points, Color(color, color.a * 0.25), width * 2.6, true)
+			canvas.draw_polyline(points, color, width, true)
+		ArtStyle.Painter.PASTEL:
+			canvas.draw_polyline(points, color, width * 1.2, true)
+			# Puntas redondeadas: un círculo en cada vértice.
+			for p in points:
+				canvas.draw_circle(p, width * 0.6, color)
+		ArtStyle.Painter.PIXEL:
+			var px: float = maxf(2.0, roundf(width))
+			for i in points.size() - 1:
+				_pixel_segment(canvas, points[i], points[i + 1], px, color)
+		ArtStyle.Painter.WOOD:
+			# Filo de luz un píxel por debajo y el surco oscuro encima.
+			canvas.draw_polyline(_shifted(points, Vector2(1, 1)), Color(1, 0.95, 0.85, 0.45), width, true)
+			canvas.draw_polyline(points, color.darkened(0.3), width, true)
+		ArtStyle.Painter.JELLY:
+			canvas.draw_polyline(points, color, width * 1.5, true)
+			canvas.draw_polyline(_shifted(points, Vector2(-width * 0.3, -width * 0.3)), Color(1, 1, 1, 0.45),
+				width * 0.45, true)
 
 
 static func _ring(canvas: CanvasItem, center: Vector2, radius: float, color: Color, style: ArtStyle) -> void:
 	var width: float = clampf(radius * 0.18, 2.0, 5.0)
-	if style.painter == ArtStyle.Painter.NEON:
-		canvas.draw_arc(center, radius, 0.0, TAU, 32, Color(color, color.a * 0.25), width * 2.6, true)
-	canvas.draw_arc(center, radius, 0.0, TAU, 32, color, width, true)
+	match style.painter:
+		ArtStyle.Painter.NEON:
+			canvas.draw_arc(center, radius, 0.0, TAU, 32, Color(color, color.a * 0.25), width * 2.6, true)
+			canvas.draw_arc(center, radius, 0.0, TAU, 32, color, width, true)
+		ArtStyle.Painter.PIXEL:
+			# Aro de cuadraditos: puntos del círculo ajustados a la rejilla.
+			var px: float = maxf(2.0, roundf(width))
+			var steps: int = maxi(12, int(TAU * radius / px))
+			for i in steps:
+				var p: Vector2 = center + Vector2.from_angle(TAU * i / steps) * radius
+				canvas.draw_rect(Rect2(_snap(p - Vector2(px, px) / 2.0, px), Vector2(px, px)), color)
+		ArtStyle.Painter.WOOD:
+			canvas.draw_arc(center + Vector2(1, 1), radius, 0.0, TAU, 32, Color(1, 0.95, 0.85, 0.45), width, true)
+			canvas.draw_arc(center, radius, 0.0, TAU, 32, color.darkened(0.3), width, true)
+		ArtStyle.Painter.JELLY:
+			canvas.draw_arc(center, radius, 0.0, TAU, 32, color, width * 1.5, true)
+			canvas.draw_arc(center, radius - width * 0.3, PI * 1.1, PI * 1.6, 8, Color(1, 1, 1, 0.5), width * 0.5, true)
+		_:
+			canvas.draw_arc(center, radius, 0.0, TAU, 32, color, width * 1.2, true)
 
 
 static func _outline(canvas: CanvasItem, box: Rect2, color: Color, style: ArtStyle) -> void:
@@ -254,13 +321,55 @@ static func _outline(canvas: CanvasItem, box: Rect2, color: Color, style: ArtSty
 
 
 static func _dot(canvas: CanvasItem, center: Vector2, radius: float, color: Color, style: ArtStyle) -> void:
-	if style.painter == ArtStyle.Painter.NEON:
-		canvas.draw_circle(center, radius * 1.8, Color(color, color.a * 0.25))
+	match style.painter:
+		ArtStyle.Painter.NEON:
+			canvas.draw_circle(center, radius * 1.8, Color(color, color.a * 0.25))
+			canvas.draw_circle(center, radius, color)
+		ArtStyle.Painter.PIXEL:
+			var side: float = maxf(2.0, roundf(radius * 2.0))
+			canvas.draw_rect(Rect2(_snap(center - Vector2(side, side) / 2.0, 2.0), Vector2(side, side)), color)
+		ArtStyle.Painter.WOOD:
+			canvas.draw_circle(center + Vector2(1, 1), radius, Color(1, 0.95, 0.85, 0.45))
+			canvas.draw_circle(center, radius, color.darkened(0.3))
+		ArtStyle.Painter.JELLY:
+			canvas.draw_circle(center, radius * 1.2, color)
+			canvas.draw_circle(center - Vector2(radius, radius) * 0.4, radius * 0.4, Color(1, 1, 1, 0.6))
+		_:
+			canvas.draw_circle(center, radius, color)
+
+
+## Disco relleno (el cuerpo de la gota de limo o de la bomba, el fondo de las
+## runas). En Píxel es un cuadrado con las esquinas recortadas.
+static func _disc(canvas: CanvasItem, center: Vector2, radius: float, color: Color, style: ArtStyle = null) -> void:
+	if style != null and style.painter == ArtStyle.Painter.PIXEL:
+		var r: float = roundf(radius)
+		var cut: float = roundf(radius * 0.4)
+		canvas.draw_rect(Rect2(center + Vector2(-r + cut, -r), Vector2(2.0 * (r - cut), 2.0 * r)), color)
+		canvas.draw_rect(Rect2(center + Vector2(-r, -r + cut), Vector2(2.0 * r, 2.0 * (r - cut))), color)
+		return
 	canvas.draw_circle(center, radius, color)
 
 
-static func _disc(canvas: CanvasItem, center: Vector2, radius: float, color: Color) -> void:
-	canvas.draw_circle(center, radius, color)
+## Segmento de Píxel: cuadraditos de lado "px" a lo largo de la línea,
+## alineados a una rejilla de "px" para que se vea como un dibujo de píxeles.
+static func _pixel_segment(canvas: CanvasItem, a: Vector2, b: Vector2, px: float, color: Color) -> void:
+	var steps: int = maxi(1, int(a.distance_to(b) / px))
+	for i in steps + 1:
+		var p: Vector2 = a.lerp(b, float(i) / steps)
+		canvas.draw_rect(Rect2(_snap(p - Vector2(px, px) / 2.0, px), Vector2(px, px)), color)
+
+
+## Ajusta un punto a una rejilla de lado "step".
+static func _snap(p: Vector2, step: float) -> Vector2:
+	return (p / step).floor() * step
+
+
+## Copia de unos puntos desplazados.
+static func _shifted(points: PackedVector2Array, offset: Vector2) -> PackedVector2Array:
+	var result := PackedVector2Array()
+	for p in points:
+		result.append(p + offset)
+	return result
 
 
 ## Punto de un rectángulo dado en fracciones de su tamaño ((0,0) arriba a la
