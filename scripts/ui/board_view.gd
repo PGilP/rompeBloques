@@ -43,6 +43,45 @@ var preview_cols: Array[int] = []
 ## Zona a la que afectaría el hechizo que se arrastra (modo fantasía).
 var spell_preview_cells: Array[Vector2i] = []
 
+## Duración y amplitud (en fracción de celda) del temblor de una celda golpeada.
+const SHAKE_TIME: float = 0.25
+const SHAKE_AMOUNT: float = 0.08
+
+## Celdas que están temblando (celda -> segundos que les quedan).
+var _shaking: Dictionary = {}
+
+
+## Hace temblar un momento una celda (un Golem o piedra que recibe un golpe).
+func shake(cell: Vector2i) -> void:
+	_shaking[cell] = SHAKE_TIME
+	set_process(true)
+
+
+## Indica si una celda está temblando ahora.
+func is_shaking(cell: Vector2i) -> bool:
+	return _shaking.has(cell)
+
+
+func _process(delta: float) -> void:
+	for cell in _shaking.keys():
+		_shaking[cell] -= delta
+		if _shaking[cell] <= 0.0:
+			_shaking.erase(cell)
+	if _shaking.is_empty():
+		set_process(false)   # nada que animar: deja de llamar a _process
+	queue_redraw()
+
+
+## Rectángulo de una celda con el temblor aplicado (si está temblando).
+func _drawn_rect(x: int, y: int) -> Rect2:
+	var rect := cell_rect(x, y)
+	var cell := Vector2i(x, y)
+	if _shaking.has(cell):
+		# Un vaivén a izquierda y derecha que se va apagando.
+		var t: float = _shaking[cell] / SHAKE_TIME
+		rect.position.x += sin(t * TAU * 3.0) * t * SHAKE_AMOUNT * cell_size()
+	return rect
+
 
 func _ready() -> void:
 	# La señal "resized" se emite cada vez que el contenedor cambia nuestro
@@ -51,6 +90,8 @@ func _ready() -> void:
 	resized.connect(queue_redraw)
 	# Al cambiar el estilo (señal de StyleManager) se vuelve a pintar todo.
 	StyleManager.style_changed.connect(queue_redraw.unbind(1))
+	# _process solo hace falta mientras alguna celda tiembla (ver shake).
+	set_process(false)
 
 
 ## Lado de una celda en píxeles, incluido su hueco de separación.
@@ -88,9 +129,9 @@ func _draw() -> void:
 			if family == BoardModel.EMPTY:
 				BlockPainter.draw_empty_cell(self, cell_rect(x, y), style)
 			elif fantasy != null and fantasy.has_creature(cell):
-				FantasyPainter.draw_creature(self, cell_rect(x, y), fantasy.creatures[cell], style)
+				FantasyPainter.draw_creature(self, _drawn_rect(x, y), fantasy.creatures[cell], style)
 			elif fantasy != null and fantasy.stones.has(cell):
-				FantasyPainter.draw_stone(self, cell_rect(x, y), fantasy.stones[cell], style)
+				FantasyPainter.draw_stone(self, _drawn_rect(x, y), fantasy.stones[cell], style)
 			else:
 				BlockPainter.draw_family_block(self, cell_rect(x, y), family, style)
 			# Las runas van encima del bloque (normal o de piedra).

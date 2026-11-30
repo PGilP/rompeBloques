@@ -432,6 +432,9 @@ func _finish_fantasy_turn(cells_placed: int, is_spell: bool) -> void:
 		fantasy._step({"type": "lines", "rows": rows, "cols": cols})
 	fantasy.resolve(board, entries)
 	var turn: Dictionary = fantasy._turn
+	# Lo que viene ahora (mordiscos, criaturas, apariciones) se anima después
+	# de todas las oleadas de eliminación.
+	fantasy._wave = turn["waves"]
 	if not rows.is_empty() or not cols.is_empty():
 		lines_cleared.emit(rows, cols)
 	board_changed.emit()

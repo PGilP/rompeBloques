@@ -309,6 +309,9 @@ const BY_EFFECT: String = "effect" # por un hechizo o por otra runa
 ## Datos de la jugada en curso (ver begin_turn).
 var _turn: Dictionary = {}
 
+## Oleada de la celda que se está resolviendo (ver resolve).
+var _wave: int = 0
+
 
 ## Empieza a resolver una jugada nueva. Devuelve el diccionario donde se van
 ## apuntando los resultados:
@@ -327,12 +330,18 @@ func begin_turn() -> Dictionary:
 		"multiplier": 1,
 		"spells": [],
 		"bites": 0,
+		"waves": 0,   # oleadas de eliminación que ha habido (ver resolve)
 	}
+	_wave = 0
 	return _turn
 
 
 ## Elimina (o golpea) las celdas indicadas y todo lo que provoquen sus runas.
 ## entries: lista de {"cell": Vector2i, "by": BY_ROW / BY_COL / BY_BOTH / BY_EFFECT}.
+##
+## Cada paso apuntado lleva su "oleada" ("wave"): 0 para las celdas de
+## partida, y lo que provoca una runa va en la oleada siguiente a la suya.
+## Así las vistas animan la cadena en orden aunque la cola mezcle celdas.
 func resolve(board: BoardModel, entries: Array) -> void:
 	var queue: Array = entries.duplicate()
 	while not queue.is_empty():
@@ -341,12 +350,18 @@ func resolve(board: BoardModel, entries: Array) -> void:
 		if _turn["processed"].has(cell) or board.get_cell(cell.x, cell.y) == BoardModel.EMPTY:
 			continue
 		_turn["processed"][cell] = true
+		_wave = entry.get("wave", 0)
+		_turn["waves"] = maxi(_turn["waves"], _wave + 1)
 		if not _hit(board, cell):
 			continue   # la celda aguanta el golpe y sigue ocupada
-		_turn["cleared"].append({"cell": cell, "family": board.get_cell(cell.x, cell.y)})
+		var family: int = board.get_cell(cell.x, cell.y)
+		_turn["cleared"].append({"cell": cell, "family": family})
+		_step({"type": "clear", "cell": cell, "family": family})
 		board.set_cell(cell.x, cell.y, BoardModel.EMPTY)
 		if runes.has(cell):
-			queue.append_array(_activate_rune(board, cell, entry["by"]))
+			for more in _activate_rune(board, cell, entry["by"]):
+				more["wave"] = _wave + 1
+				queue.append(more)
 
 
 ## Golpea una celda ocupada. Devuelve true si se vacía y false si aguanta.
@@ -444,6 +459,8 @@ func roll_rune(piece: PieceShape) -> Dictionary:
 func _step(step: Dictionary) -> void:
 	if _turn.is_empty():
 		return   # fuera de una jugada (por ejemplo, en un test) no hay pasos que apuntar
+	if not step.has("wave"):
+		step["wave"] = _wave
 	_turn["steps"].append(step)
 
 

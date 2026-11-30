@@ -79,8 +79,12 @@ func test_lista_de_pasos_en_orden() -> void:
 	var results: Array[Dictionary] = []
 	state.placed.connect(func(result: Dictionary) -> void: results.append(result))
 	assert_true(state.place_from_tray(0, Vector2i(7, 3)))
-	var types: Array = results[0]["steps"].map(func(step: Dictionary) -> String: return step["type"])
+	var steps: Array = results[0]["steps"]
+	var types: Array = steps.filter(func(step: Dictionary) -> bool: return step["type"] != "clear") \
+		.map(func(step: Dictionary) -> String: return step["type"])
 	assert_eq(types, ["lines", "defeat", "hit", "spawn"], "líneas, limo vencido, Golem golpeado y aparición")
+	var cleared: Array = steps.filter(func(step: Dictionary) -> bool: return step["type"] == "clear")
+	assert_eq(cleared.size(), 7, "un paso por cada celda vaciada: 6 bloques y el limo (el Golem aguanta)")
 
 
 func test_partida_sin_fantasia_sigue_igual() -> void:

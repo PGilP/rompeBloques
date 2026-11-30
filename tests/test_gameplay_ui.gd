@@ -479,6 +479,60 @@ func test_segundo_dedo_no_mueve_el_hechizo() -> void:
 	_close()
 
 
+func test_cadena_animada_por_oleadas() -> void:
+	await _open_fantasy(["dot", "dot", "dot"])
+	_state().fantasy.turns_to_spawn = 100
+	# Fila 3 completa salvo (7,3), con una Cruz en (2,3); en la columna 2 hay
+	# una runa de Fuego en (2,6) con vecinas ocupadas.
+	for x in 7:
+		_board().set_cell(x, 3, PieceCatalog.Family.LINE)
+	_state().fantasy.runes[Vector2i(2, 3)] = FantasyState.CROSS
+	_board().set_cell(2, 6, PieceCatalog.Family.LINE)
+	_state().fantasy.runes[Vector2i(2, 6)] = FantasyState.FIRE
+	_board().set_cell(1, 6, PieceCatalog.Family.LINE)
+	_board().set_cell(3, 6, PieceCatalog.Family.LINE)
+	_state().board_changed.emit()
+	await _drag_to(0, Vector2i(7, 3))
+	assert_eq(_board().get_cell(1, 6), BoardModel.EMPTY, "el estado ya está al día desde el principio")
+	assert_eq(_effects_of(ClearedCell).size(), 8, "oleada 0: solo la fila")
+	assert_eq(_effects_of(PulseRing).size(), 1, "y el destello de la Cruz")
+	await tree.create_timer(EffectsLayer.STEP_DELAY + 0.05).timeout
+	assert_eq(_effects_of(ClearedCell).size(), 9, "oleada 1: la celda (2,6) de la columna de la Cruz")
+	assert_eq(_effects_of(PulseRing).size(), 2, "y el destello del Fuego")
+	await tree.create_timer(EffectsLayer.STEP_DELAY).timeout
+	assert_eq(_effects_of(ClearedCell).size(), 11, "oleada 2: las dos vecinas del Fuego")
+	_close()
+
+
+func test_golpe_hace_temblar_la_celda() -> void:
+	await _open_fantasy(["dot", "dot", "dot"])
+	_state().fantasy.turns_to_spawn = 100
+	for x in 7:
+		_board().set_cell(x, 3, PieceCatalog.Family.LINE)
+	_state().fantasy.add_creature(_board(), Vector2i(2, 3), FantasyState.GOLEM)
+	_state().board_changed.emit()
+	await _drag_to(0, Vector2i(7, 3))
+	assert_true(_board_view().is_shaking(Vector2i(2, 3)), "el Golem tiembla al recibir el golpe")
+	await tree.create_timer(BoardView.SHAKE_TIME + 0.1).timeout
+	assert_false(_board_view().is_shaking(Vector2i(2, 3)), "y deja de temblar")
+	_close()
+
+
+func test_se_puede_jugar_durante_la_animacion() -> void:
+	await _open_fantasy(["dot", "dot", "dot"])
+	_state().fantasy.turns_to_spawn = 100
+	for x in 7:
+		_board().set_cell(x, 3, PieceCatalog.Family.LINE)
+	_state().fantasy.runes[Vector2i(4, 3)] = FantasyState.FIRE
+	_board().set_cell(4, 4, PieceCatalog.Family.LINE)
+	_state().board_changed.emit()
+	await _drag_to(0, Vector2i(7, 3))
+	# Sin esperar a que termine la animación, se coloca otra pieza.
+	await _drag_to(1, Vector2i(0, 7))
+	assert_eq(_board().get_cell(0, 7), PieceCatalog.Family.DOT, "la segunda pieza se coloca")
+	_close()
+
+
 func test_purificar_atenuado_sin_criaturas() -> void:
 	await _open_fantasy(["dot", "dot", "dot"])
 	_state().fantasy.spell = FantasyState.PURIFY
