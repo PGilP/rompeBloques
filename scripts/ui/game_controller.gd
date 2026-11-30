@@ -33,6 +33,7 @@ const BASE_MARGIN: int = 24
 @onready var pause_layer: Control = %PauseLayer
 @onready var resume_button: Button = %ResumeButton
 @onready var exit_button: Button = %ExitButton
+@onready var first_time_layer: FirstTimeLayer = %FirstTimeLayer
 
 ## Modo de la partida nueva: false = clásico, true = con giro. Lo fija main.gd
 ## (desde el interruptor del menú) antes de añadir la pantalla al árbol. Al
@@ -94,6 +95,12 @@ func _ready() -> void:
 	exit_button.pressed.connect(_on_menu_pressed)
 	# Cuando un estilo se desbloquea por primera vez, se avisa con un texto.
 	StyleManager.style_unlocked.connect(effects_layer.show_new_style)
+	# Modo fantasía: cada vez que cambian el tablero o la bandeja se mira si ha
+	# aparecido algo por primera vez (CONNECT_DEFERRED: se mira al final del
+	# frame, cuando la jugada ya está entera).
+	state.board_changed.connect(_check_first_time, CONNECT_DEFERRED)
+	state.tray_changed.connect(_check_first_time, CONNECT_DEFERRED)
+	first_time_layer.all_closed.connect(_on_cards_closed)
 
 	# Antes de cargar se pone el récord del clásico: las partidas guardadas
 	# antes de existir el modo con giro (las únicas a las que les pueden faltar
@@ -136,6 +143,40 @@ func start_new_game() -> void:
 	StyleManager.apply_selected()
 	state.new_game()
 	_sync_fantasy()
+
+
+## Busca en la partida criaturas, hechizos y runas que el jugador aún no ha
+## visto nunca, y les saca su tarjeta. Se apuntan como vistas en el perfil en
+## cuanto salen, para que no se repitan (ni en esta partida ni en otras).
+func _check_first_time() -> void:
+	if state.fantasy == null or state.is_over:
+		return
+	var present: Array[String] = []
+	for cell in state.fantasy.creatures:
+		present.append(state.fantasy.creatures[cell]["type"])
+	if not state.fantasy.spell.is_empty():
+		present.append(state.fantasy.spell)
+	for cell in state.fantasy.runes:
+		present.append(state.fantasy.runes[cell])
+	for slot_rune in state.fantasy.tray_runes:
+		if not slot_rune.is_empty():
+			present.append(slot_rune["type"])
+	var shown_any: bool = false
+	for id in present:
+		if id in SaveService.fantasy_seen:
+			continue
+		SaveService.fantasy_seen.append(id)
+		first_time_layer.show_card(id)
+		shown_any = true
+	if shown_any:
+		SaveService.save_profile()
+		# Mientras haya tarjetas, la bandeja no responde.
+		tray_view.enabled = false
+
+
+## Se han cerrado las tarjetas: la bandeja vuelve a responder (si la partida sigue).
+func _on_cards_closed() -> void:
+	tray_view.enabled = not state.is_over
 
 
 ## Pasa a las vistas la capa de fantasía de la partida (o null si no es de

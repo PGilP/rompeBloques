@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/game_controller.gd" id="1_controller"]
 [ext_resource type="Script" path="res://scripts/ui/board_view.gd" id="2_board"]
@@ -10,6 +10,7 @@
 [ext_resource type="Script" path="res://scripts/ui/styled_panel.gd" id="8_panel"]
 [ext_resource type="Script" path="res://scripts/ui/styled_button.gd" id="9_button"]
 [ext_resource type="Script" path="res://scripts/ui/style_transition.gd" id="10_transition"]
+[ext_resource type="Script" path="res://scripts/ui/first_time_layer.gd" id="11_first"]
 
 ; Pantalla de juego (antes era main.tscn). Los colores ya no están en la
 ; escena: los fondos, paneles, textos y botones se pintan con el estilo
@@ -231,6 +232,20 @@ size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 44
 text = "Menú"
 script = ExtResource("9_button")
+
+; Tarjetas de la primera vez del modo fantasía (criaturas, hechizos y runas).
+; Su contenido lo crea first_time_layer.gd. Va bajo la pausa para que la pausa
+; quede siempre por encima.
+[node name="FirstTimeLayer" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("11_first")
 
 ; Capa de pausa. process_mode = 3 (Always): sigue funcionando aunque el árbol
 ; esté en pausa, para que sus botones respondan.

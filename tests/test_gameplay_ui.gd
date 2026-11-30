@@ -533,6 +533,55 @@ func test_se_puede_jugar_durante_la_animacion() -> void:
 	_close()
 
 
+func test_primer_reloj_muestra_su_tarjeta_y_el_segundo_no() -> void:
+	await _open_fantasy(["dot", "dot", "dot"], false)
+	var cards: FirstTimeLayer = _main.first_time_layer
+	_state().fantasy.add_creature(_board(), Vector2i(3, 3), FantasyState.CLOCK, 5)
+	_state().board_changed.emit()
+	await tree.process_frame
+	assert_eq(cards.current, "clock", "sale la tarjeta del Reloj")
+	assert_true(cards.visible)
+	assert_false(_tray_view().enabled, "mientras, la bandeja no responde")
+	assert_true("clock" in SaveService.fantasy_seen, "se apunta como vista")
+	await _touch(0, Vector2(360, 640), true)
+	await _touch(0, Vector2(360, 640), false)
+	assert_false(cards.visible, "un toque la cierra")
+	assert_true(_tray_view().enabled, "y la bandeja vuelve a responder")
+	_state().fantasy.add_creature(_board(), Vector2i(5, 5), FantasyState.CLOCK, 5)
+	_state().board_changed.emit()
+	await tree.process_frame
+	assert_false(cards.visible, "el segundo Reloj no muestra tarjeta")
+	_close()
+
+
+func test_varias_tarjetas_salen_una_tras_otra() -> void:
+	await _open_fantasy(["dot", "dot", "dot"], false)
+	var cards: FirstTimeLayer = _main.first_time_layer
+	_state().fantasy.add_creature(_board(), Vector2i(1, 1), FantasyState.GOLEM)
+	_state().fantasy.spell = FantasyState.BOMB
+	_state().tray_changed.emit()
+	await tree.process_frame
+	var shown: Array[String] = [cards.current]
+	await _touch(0, Vector2(360, 640), true)
+	await _touch(0, Vector2(360, 640), false)
+	shown.append(cards.current)
+	await _touch(0, Vector2(360, 640), true)
+	await _touch(0, Vector2(360, 640), false)
+	assert_eq(shown, ["golem", "bomb"] as Array[String], "primero el Golem y luego la Bomba")
+	assert_false(cards.visible)
+	_close()
+
+
+func test_las_tarjetas_vistas_se_guardan_en_el_perfil() -> void:
+	await _open_fantasy(["dot", "dot", "dot"], false)
+	_state().fantasy.add_creature(_board(), Vector2i(1, 1), FantasyState.SLIME)
+	_state().board_changed.emit()
+	await tree.process_frame
+	var saved: Dictionary = SaveService.read_json(SaveService.profile_path())
+	assert_true("slime" in saved["fantasy_seen"], "al reabrir la app no volverá a salir")
+	_close()
+
+
 func test_purificar_atenuado_sin_criaturas() -> void:
 	await _open_fantasy(["dot", "dot", "dot"])
 	_state().fantasy.spell = FantasyState.PURIFY
@@ -550,7 +599,9 @@ func test_purificar_atenuado_sin_criaturas() -> void:
 
 ## Abre la pantalla de juego con una partida de fantasía nueva (semilla fija)
 ## y una bandeja concreta, sin runas ni hechizos al azar.
-func _open_fantasy(tray: Array) -> void:
+func _open_fantasy(tray: Array, cards_seen: bool = true) -> void:
+	# Con todas las tarjetas ya vistas no sale ninguna (no bloquean la bandeja).
+	SaveService.fantasy_seen.assign(FirstTimeLayer.CARDS.keys() if cards_seen else [])
 	await _open(tray)
 	_state().fantasy_enabled = true
 	_state().fantasy_seed = 3
