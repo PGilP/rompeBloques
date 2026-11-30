@@ -3,16 +3,14 @@
 ## main.tscn es la escena que arranca con F5. No dibuja nada por sí misma:
 ## instancia scenes/menu.tscn o scenes/game.tscn, y cuando una de ellas pide
 ## cambiar de pantalla (con una señal) libera la actual y crea la otra.
-## Al arrancar carga el perfil guardado (SaveService) y de ahí sale el récord
-## que se pasa al menú y a la partida.
+## Al arrancar carga el perfil guardado (SaveService). Los récords (uno por
+## modo) y el interruptor "Girar piezas" viven solo en SaveService: el menú y
+## la partida se los piden a él, para no tener varias copias.
 class_name Main
 extends Control
 
 const MenuScene: PackedScene = preload("res://scenes/menu.tscn")
 const GameScene: PackedScene = preload("res://scenes/game.tscn")
-
-## Récord del jugador (se carga del perfil al arrancar).
-var best_score: int = 0
 
 ## Pantalla que se está mostrando ahora (menú o juego).
 var current_screen: Control
@@ -33,13 +31,13 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(update_safe_area)
 	# Lee profile.json y current_game.json (lo dañado se ignora sin fallar).
 	SaveService.load_all()
-	best_score = SaveService.best
 	show_menu()
 
 
 func show_menu() -> void:
 	var menu: MenuController = MenuScene.instantiate()
-	menu.best = best_score
+	# Récord del modo marcado en el interruptor "Girar piezas".
+	menu.best = SaveService.best_for(SaveService.rotation_enabled)
 	# La entrada completa (el logo que cae) solo al abrir la app; al volver de
 	# una partida el menú aparece con un fundido breve.
 	menu.intro = not _intro_played
@@ -55,17 +53,20 @@ func show_menu() -> void:
 ## nueva y descarta la guardada ("Jugar").
 func show_game(resume: bool = false) -> void:
 	var game: GameController = GameScene.instantiate()
-	game.initial_best = best_score
+	# Una partida nueva se juega en el modo del interruptor. Al continuar, la
+	# partida guardada trae su propio modo y este valor no se usa.
+	game.rotation_enabled = SaveService.rotation_enabled
 	game.resume_saved = resume
 	game.menu_requested.connect(_on_menu_requested)
 	_switch_to(game)
 
 
-## Antes de salir de la partida, apuntamos el récord que se alcanzó.
+## Antes de salir de la partida, apuntamos el récord que se alcanzó en el
+## récord de su modo.
 func _on_menu_requested() -> void:
 	if current_screen is GameController:
-		best_score = maxi(best_score, (current_screen as GameController).state.score.best)
-		SaveService.update_best(best_score)
+		var game_state: GameState = (current_screen as GameController).state
+		SaveService.update_best(game_state.score.best, game_state.rotation_enabled)
 	show_menu()
 
 

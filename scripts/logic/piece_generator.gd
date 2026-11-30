@@ -27,6 +27,7 @@ const GROUP_WEIGHTS: Dictionary = {
 	"sz": 1.0,
 	"line5": 1.0,
 	"square3": 1.0,
+	"rect6": 1.0,
 	"l5": 1.0,
 }
 

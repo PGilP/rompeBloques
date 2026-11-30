@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/menu_controller.gd" id="1_menu"]
 [ext_resource type="Script" path="res://scripts/ui/style_background.gd" id="2_bg"]
@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://scripts/ui/styled_button.gd" id="4_button"]
 [ext_resource type="Script" path="res://scripts/ui/menu_logo.gd" id="5_logo"]
 [ext_resource type="Script" path="res://scripts/ui/block_rain.gd" id="6_rain"]
+[ext_resource type="Script" path="res://scripts/ui/styled_switch.gd" id="7_switch"]
 
 ; Menú principal: nombre, récord, botones Continuar y Jugar y selector de estilo inicial.
 [node name="Menu" type="Control"]
@@ -85,6 +86,17 @@ size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 56
 text = "Jugar"
 script = ExtResource("4_button")
+
+; Interruptor del modo con giro (CheckButton = el control con forma de
+; interruptor). menu_controller.gd lee y guarda su posición en el perfil.
+[node name="RotationSwitch" type="CheckButton" parent="Center/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/h_separation = 20
+theme_override_font_sizes/font_size = 40
+text = "Girar piezas"
+script = ExtResource("7_switch")
 
 [node name="StyleCaption" type="Label" parent="Center/Box"]
 layout_mode = 2

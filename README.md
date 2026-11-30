@@ -118,7 +118,7 @@ scripts/save/        Guardado en disco
   save_service.gd    Autoload SaveService: lee y escribe profile.json y current_game.json, y autoguarda la partida
 scripts/logic/       Reglas del juego, sin nodos ni gráficos (se prueban con los tests)
   piece_shape.gd     Una pieza: forma, familia de color y grupo
-  piece_catalog.gd   Las 35 piezas, dibujadas con texto
+  piece_catalog.gd   Las 37 piezas, dibujadas con texto, y la tabla de giros (calculada a partir de las formas)
   board_model.gd     Tablero 8x8: colocar piezas y eliminar filas/columnas
   piece_generator.gd Elige piezas al azar con pesos según lo lleno que está el tablero
   score_model.gd     Puntos, racha (combo) y récord (también to_dict/from_dict para guardar)
@@ -127,7 +127,7 @@ scripts/logic/       Reglas del juego, sin nodos ni gráficos (se prueban con lo
 scripts/ui/          Scripts de los nodos que dibujan y reciben toques
   main.gd            Contenedor: instancia y cambia entre el menú y la partida
   safe_area.gd      Calcula los márgenes de la zona segura (notch) a partir de la pantalla
-  menu_controller.gd Menú principal: récord, Continuar, Jugar, selector de estilo y animaciones (entrada, botón que respira)
+  menu_controller.gd Menú principal: récord, Continuar, Jugar, interruptor "Girar piezas", selector de estilo y animaciones (entrada, botón que respira)
   menu_logo.gd       Logo del menú: una letra dentro de cada bloque, en el estilo seleccionado
   block_rain.gd      Fondo animado del menú: dibuja los bloques que caen
   rain_field.gd      Posiciones y movimiento de los bloques que caen (sin dibujar; se prueba con tests)
@@ -135,13 +135,13 @@ scripts/ui/          Scripts de los nodos que dibujan y reciben toques
   game_controller.gd Conecta GameState con las vistas, la pausa y el cambio de estilo (va en el nodo raíz de game.tscn)
   hud_view.gd        Marcador: récord, puntuación y racha
   board_view.gd      Dibuja la cuadrícula y las celdas ocupadas
-  tray_view.gd       Bandeja de 3 piezas y arrastrar/soltar
+  tray_view.gd       Bandeja de 3 piezas, arrastrar/soltar y tocar para girar (modo con giro)
   piece_view.gd      Dibuja una pieza
   effects_layer.gd   Lanza las animaciones al colocar (celdas que desaparecen, textos)
   cleared_cell.gd    Celda que se encoge y suelta partículas al eliminarse
   floating_text.gd   Texto que sube y se desvanece (puntos, combo, tablero limpio)
   style_background.gd Fondo de pantalla que se pinta con el estilo actual
-  styled_label.gd, styled_panel.gd, styled_button.gd  Textos, paneles y botones que toman sus colores del estilo
+  styled_label.gd, styled_panel.gd, styled_button.gd, styled_switch.gd  Textos, paneles, botones e interruptores que toman sus colores del estilo
   style_transition.gd Foto de la pantalla que se desvanece al cambiar de estilo
   style_gallery.gd   Muestrario de desarrollo con todos los estilos
 tests/               Tests headless
@@ -183,14 +183,24 @@ La resolución de diseño es 720x1280 y Godot la escala a la pantalla real. En p
   - La casilla del estilo seleccionado tiene un borde que late.
 - **La entrada completa solo se ve al abrir la app.** Las letras del logo caen una tras otra con rebote, en menos de 1 s. `main.gd` pone `intro = true` solo en el primer menú; al volver de una partida el menú aparece con un fundido breve. Las animaciones se hacen con `Tween` y solo cambian cómo se ve (transparencia, escala, caída), así que los botones se pueden pulsar desde el primer momento.
 
+### Modo con giro
+
+- En el menú, el interruptor **"Girar piezas"** (debajo de "Jugar") elige el modo de las partidas nuevas. Su posición se recuerda entre sesiones.
+- **Modo clásico** (interruptor apagado): las piezas se colocan tal como salen, igual que siempre.
+- **Modo con giro** (interruptor encendido): **tocar** una pieza de la bandeja sin arrastrarla la gira 90° en sentido horario, con una animación de 0,12 s (`TrayView.ROTATE_TIME`). Arrastrar la coloca como siempre, sin girarla. Girar no cuenta como jugada: no da puntos ni cambia la racha.
+- En los dos modos, tocar una pieza no la levanta: solo se levanta (y pasa a seguir al dedo) cuando el dedo se aleja más de `TrayView.TAP_MAX_DISTANCE` (0,3 celdas del tablero). Si se suelta antes, es un toque y la pieza no sale de su hueco. En el PC, un clic sin mover el ratón.
+- En el modo con giro, una pieza solo se ve atenuada si no cabe en ninguna de sus orientaciones, y la partida solo termina si ninguna pieza cabe de ninguna forma. Las dos reglas usan la misma función, `GameState.piece_fits`.
+- Girar una pieza es cambiarla por otra del catálogo: la T hacia abajo pasa a ser la T hacia la izquierda, la línea vertical pasa a ser la horizontal… `PieceCatalog` calcula al arrancar qué pieza sale al girar cada una (`rotated_id`), así que el guardado, los colores y el generador de piezas funcionan igual en los dos modos.
+- **Cada modo tiene su récord.** El menú muestra el del modo marcado, y el marcador y el fin de partida el de la partida en curso.
+
 ### Guardado (persistence)
 
 - **SaveService** es el segundo *autoload* (va después de StyleManager en `[autoload]`). Guarda dos archivos JSON en `user://`, la carpeta de datos privada de la app (la única donde se puede escribir en el móvil):
-  - `profile.json`: récord, estilos desbloqueados y estilo inicial elegido. Se escribe cada vez que cambia alguno.
-  - `current_game.json`: la partida a medias (tablero, bandeja, puntos, racha y estilo). Se escribe tras cada colocación, al salir al menú y cuando la app pasa a segundo plano o se cierra (`NOTIFICATION_APPLICATION_PAUSED` en Android, `NOTIFICATION_WM_CLOSE_REQUEST` al cerrar la ventana en el PC). Se borra al terminar la partida y al pulsar "Jugar".
+  - `profile.json`: récord del modo clásico (`best`), récord del modo con giro (`best_rotation`), posición del interruptor "Girar piezas" (`rotation_enabled`), estilos desbloqueados y estilo inicial elegido. Se escribe cada vez que cambia alguno. `best_rotation` y `rotation_enabled` son opcionales: un perfil guardado antes del modo con giro se lee con su récord como el del clásico, 0 en el modo con giro y el interruptor apagado.
+  - `current_game.json`: la partida a medias (modo `rotation`, tablero, bandeja con la orientación actual de cada pieza, puntos, racha y estilo). Se escribe tras cada colocación, tras cada giro, al salir al menú y cuando la app pasa a segundo plano o se cierra (`NOTIFICATION_APPLICATION_PAUSED` en Android, `NOTIFICATION_WM_CLOSE_REQUEST` al cerrar la ventana en el PC). Se borra al terminar la partida y al pulsar "Jugar".
 - Para no dejar un archivo a medias si la app muere mientras escribe, primero se escribe en `<archivo>.tmp` y luego se renombra.
-- El menú muestra **Continuar** solo si hay una partida guardada válida; "Jugar" empieza una nueva y descarta la guardada.
-- Si un archivo está dañado, la app arranca igualmente: sin `current_game.json` válido no hay "Continuar"; sin `profile.json` válido el récord es 0 y solo Neón está desbloqueado. Cada archivo falla por separado.
+- El menú muestra **Continuar** solo si hay una partida guardada válida; "Jugar" empieza una nueva y descarta la guardada. "Continuar" reanuda la partida en el modo en que se empezó, aunque el interruptor esté en el otro. Una partida guardada sin `rotation` (anterior al modo con giro) se continúa en el modo clásico.
+- Si un archivo está dañado, la app arranca igualmente: sin `current_game.json` válido no hay "Continuar"; sin `profile.json` válido los dos récords son 0, el interruptor de giro está apagado y solo Neón está desbloqueado. Cada archivo falla por separado.
 - **Dónde están los archivos**: en Windows, `%APPDATA%\Godotpp_userdata\RompeBloques\` (también desde el editor: Proyecto > Abrir carpeta de datos del proyecto). En la versión web Godot los guarda en el almacenamiento del navegador (IndexedDB).
 - **Empezar de cero**: cierra el juego y borra `profile.json` y `current_game.json` de esa carpeta (o la carpeta entera). Al abrirlo otra vez tendrás récord 0 y solo Neón.
 - Los tests nunca tocan esos archivos: `tests/run_tests.gd` apunta SaveService a `user://_tests/` (una carpeta aparte que vacía antes de cada test y borra al terminar).

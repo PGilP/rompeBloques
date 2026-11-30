@@ -51,9 +51,101 @@ func test_tocar_sin_arrastrar_no_rota() -> void:
 	_close()
 
 
+func test_con_giro_tocar_gira_la_pieza() -> void:
+	await _open(["t_down", "dot", "dot"])
+	_state().rotation_enabled = true
+	var slot_center := _slot_center(0)
+	await _touch(0, slot_center, true)
+	await _touch(0, slot_center, false)
+	assert_eq(_state().tray[0], "t_left", "la T hacia abajo pasa a apuntar a la izquierda")
+	assert_true(_board().is_empty(), "no se coloca nada")
+	assert_false(_tray_view().is_dragging())
+	assert_true(_slot_view(0).visible, "la pieza se ve en su hueco")
+	assert_true(_slot_view(0).rotation < 0.0, "está animando el giro")
+	await tree.create_timer(TrayView.ROTATE_TIME + 0.1).timeout
+	assert_eq(_slot_view(0).rotation, 0.0, "al terminar queda recta")
+	_close()
+
+
+func test_con_giro_cuatro_toques_vuelven_al_original() -> void:
+	await _open(["l4_b", "dot", "dot"])
+	_state().rotation_enabled = true
+	var slot_center := _slot_center(0)
+	for i in 4:
+		await _touch(0, slot_center, true)
+		# Si la pieza aún estaba girando, al pulsar el giro se termina al momento.
+		assert_eq(_slot_view(0).rotation, 0.0, "pulsar corta la animación anterior")
+		await _touch(0, slot_center, false)
+	assert_eq(_state().tray[0], "l4_b")
+	_close()
+
+
+func test_con_giro_arrastrar_coloca_sin_girar() -> void:
+	await _open(["t_down", "dot", "dot"])
+	_state().rotation_enabled = true
+	await _drag_to(0, Vector2i(3, 4))
+	assert_eq(_board().get_cell(3, 4), PieceCatalog.Family.T, "celda (3,4)")
+	assert_eq(_board().get_cell(5, 4), PieceCatalog.Family.T, "celda (5,4): sigue hacia abajo")
+	assert_eq(_board().get_cell(4, 5), PieceCatalog.Family.T, "celda (4,5)")
+	assert_eq(_state().tray[0], "", "el hueco queda vacío")
+	_close()
+
+
+func test_con_giro_pieza_que_solo_cabe_girada_no_se_atenua() -> void:
+	await _open(["line4_v", "dot", "dot"])
+	_fill_leaving_horizontal_gap(_board())
+	_state().board_changed.emit()
+	await tree.process_frame
+	assert_true(_tray_view().is_dimmed(0), "en el modo clásico no cabe: atenuada")
+	_state().rotation_enabled = true
+	_state().board_changed.emit()
+	await tree.process_frame
+	assert_false(_tray_view().is_dimmed(0), "con giro cabe en horizontal")
+	_close()
+
+
+func test_tocar_sin_mover_no_levanta_la_pieza() -> void:
+	for rotation in [false, true]:
+		await _open(["t_down", "dot", "dot"])
+		_state().rotation_enabled = rotation
+		var mode: String = "con giro" if rotation else "clásico"
+		var slot_center := _slot_center(0)
+		await _touch(0, slot_center, true)
+		assert_false(_tray_view().is_dragging(), mode + ": al pulsar no se levanta")
+		assert_true(_slot_view(0).visible, mode + ": la pieza sigue en su hueco")
+		assert_eq(_tray_view().get_child_count(), GameState.TRAY_SIZE, mode + ": no hay copia arrastrada")
+		# Un movimiento pequeño (menos de TAP_MAX_DISTANCE) tampoco la levanta.
+		var small: float = TrayView.TAP_MAX_DISTANCE * _board_view().cell_size() * 0.5
+		await _drag(0, slot_center + Vector2(small, 0))
+		assert_false(_tray_view().is_dragging(), mode + ": un temblor del dedo no la levanta")
+		await _touch(0, slot_center + Vector2(small, 0), false)
+		assert_true(_slot_view(0).visible, mode + ": tras soltar sigue en su hueco")
+		assert_true(_board().is_empty(), mode + ": no se coloca nada")
+		assert_eq(_state().tray[0], "t_left" if rotation else "t_down", mode + ": solo gira con giro")
+		_close()
+
+
+func test_mover_el_dedo_levanta_la_pieza() -> void:
+	await _open(["t_down", "dot", "dot"])
+	_state().rotation_enabled = true
+	var slot_center := _slot_center(0)
+	await _touch(0, slot_center, true)
+	var far: float = TrayView.TAP_MAX_DISTANCE * _board_view().cell_size() * 2.0
+	await _drag(0, slot_center + Vector2(0, -far))
+	assert_true(_tray_view().is_dragging(), "al mover el dedo se levanta")
+	assert_false(_slot_view(0).visible, "el hueco queda vacío mientras se arrastra")
+	# Se suelta fuera del tablero: vuelve a su hueco sin girar, aunque haya giro.
+	await _drag(0, Vector2(10, 10))
+	await _touch(0, Vector2(10, 10), false)
+	assert_eq(_state().tray[0], "t_down", "un arrastre no gira la pieza")
+	assert_true(_board().is_empty())
+	_close()
+
+
 func test_segundo_dedo_se_ignora() -> void:
 	await _open(["dot", "t_up", "dot"])
 	await _touch(0, _slot_center(0), true)
+	await _drag(0, _slot_center(0) + Vector2(0, -100))   # la pieza se levanta al mover el dedo
 	await _touch(1, _slot_center(1), true)     # segundo dedo sobre otra pieza
 	await _drag(1, Vector2(100, 300))
 	await _touch(1, Vector2(100, 300), false)  # soltar el segundo dedo no hace nada
@@ -396,3 +488,14 @@ func _fill_leaving_diagonal(board: BoardModel) -> void:
 		board.set_cell(i, i, BoardModel.EMPTY)
 	board.set_cell(1, 0, BoardModel.EMPTY)
 	board.set_cell(0, 1, BoardModel.EMPTY)
+
+
+## Tablero lleno salvo (0,0)-(3,0) y un hueco suelto en cada fila y columna
+## restante: la línea de 4 solo cabe en horizontal.
+func _fill_leaving_horizontal_gap(board: BoardModel) -> void:
+	board.cells.fill(PieceCatalog.Family.SQUARE)
+	for x in 4:
+		board.set_cell(x, 0, BoardModel.EMPTY)
+	for cell in [Vector2i(4, 1), Vector2i(5, 2), Vector2i(6, 3), Vector2i(7, 4),
+			Vector2i(4, 5), Vector2i(5, 6), Vector2i(6, 7), Vector2i(7, 7)]:
+		board.set_cell(cell.x, cell.y, BoardModel.EMPTY)

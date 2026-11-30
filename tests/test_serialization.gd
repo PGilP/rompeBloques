@@ -154,6 +154,42 @@ func test_datos_invalidos_se_rechazan_sin_modificar_el_estado() -> void:
 	_assert_rejected(d, "número desorbitado")
 
 
+func test_modo_con_giro_se_guarda_y_restaura() -> void:
+	var original := _mid_game()
+	original.rotation_enabled = true
+	original.rotate_tray_piece(0)   # t_up -> t_right
+	var parsed: Variant = JSON.parse_string(JSON.stringify(original.to_dict()))
+
+	var restored := GameState.new()
+	assert_true(restored.from_dict(parsed))
+	assert_true(restored.rotation_enabled, "sigue en el modo con giro")
+	assert_eq(restored.tray, ["t_right", "", "square2"] as Array[String], "pieza girada")
+
+
+func test_modo_clasico_se_guarda_y_restaura() -> void:
+	var restored := GameState.new()
+	restored.rotation_enabled = true
+	assert_true(restored.from_dict(_mid_game().to_dict()))
+	assert_false(restored.rotation_enabled)
+
+
+func test_partida_sin_modo_carga_en_el_clasico() -> void:
+	var data: Dictionary = _mid_game().to_dict()
+	data.erase("rotation")   # partida guardada antes del modo con giro
+	var restored := GameState.new()
+	restored.rotation_enabled = true
+	assert_true(restored.from_dict(data))
+	assert_false(restored.rotation_enabled)
+
+
+func test_modo_que_no_es_booleano_se_rechaza() -> void:
+	var data: Dictionary = _mid_game().to_dict()
+	data["rotation"] = "sí"
+	_assert_rejected(data, "modo como texto")
+	data["rotation"] = 1
+	_assert_rejected(data, "modo como número")
+
+
 func test_un_diccionario_vacio_se_rechaza() -> void:
 	_assert_rejected({}, "vacío")
 

@@ -5,7 +5,8 @@
 ## DESPUÉS de StyleManager porque lo necesita.
 ##
 ## Maneja dos archivos JSON dentro de "user://":
-##   - profile.json       -> récord, estilos desbloqueados y estilo elegido.
+##   - profile.json       -> récords (clásico y con giro), interruptor "Girar
+##                           piezas", estilos desbloqueados y estilo elegido.
 ##   - current_game.json  -> la partida a medias (tablero, bandeja, puntos...).
 ## Están separados a propósito: si uno se daña, el otro sigue funcionando.
 ##
@@ -26,8 +27,15 @@ const GAME_FILE: String = "current_game.json"
 ## temporal con use_test_directory() para no tocar nunca el perfil real.
 var base_dir: String = "user://"
 
-## Récord guardado en el perfil.
+## Récord del modo clásico. En el JSON se sigue llamando "best", como antes de
+## existir el modo con giro: así los perfiles antiguos se leen sin cambios.
 var best: int = 0
+
+## Récord del modo con giro.
+var best_rotation: int = 0
+
+## Posición del interruptor "Girar piezas" del menú (true = modo con giro).
+var rotation_enabled: bool = false
 
 ## ¿Hay una partida guardada y válida? (la comprueba load_all y se mantiene al día)
 var _has_saved_game: bool = false
@@ -113,20 +121,35 @@ func load_all() -> void:
 	_check_saved_game()
 
 
-## Carga el perfil. Devuelve false (y deja récord 0 y solo Neón) si no existe o
-## es inválido. Se valida el récord ANTES de aplicar los estilos para que un
-## perfil dañado no se aplique a medias.
+## Carga el perfil. Devuelve false (y deja los récords a 0, el interruptor de
+## giro apagado y solo Neón) si no existe o es inválido. Se validan los récords
+## y el interruptor ANTES de aplicar los estilos para que un perfil dañado no
+## se aplique a medias.
+##
+## "best_rotation" y "rotation_enabled" son opcionales: los perfiles guardados
+## antes de existir el modo con giro no los tienen, y se leen con 0 y false.
+## Si están, tienen que ser válidos; si no, el perfil entero se descarta.
 func load_profile() -> bool:
 	best = 0
+	best_rotation = 0
+	rotation_enabled = false
 	var data: Variant = read_json(profile_path())
 	if data == null:
 		return false
 	var saved_best: int = ScoreModel.parse_count(data.get("best"))
 	if ScoreModel.parse_count(data.get("version")) != SAVE_VERSION or saved_best < 0:
 		return false
+	var saved_best_rotation: int = ScoreModel.parse_count(data.get("best_rotation", 0))
+	if saved_best_rotation < 0:
+		return false
+	var saved_rotation_enabled: Variant = data.get("rotation_enabled", false)
+	if typeof(saved_rotation_enabled) != TYPE_BOOL:
+		return false
 	if not StyleManager.from_dict(data):
 		return false
 	best = saved_best
+	best_rotation = saved_best_rotation
+	rotation_enabled = saved_rotation_enabled
 	# El menú se abre con el estilo elegido, no con el de la última partida.
 	StyleManager.apply_selected()
 	return true
@@ -149,22 +172,35 @@ func _check_saved_game() -> void:
 
 # --- Perfil ------------------------------------------------------------------
 
-## Escribe el perfil: récord, estilos desbloqueados y estilo elegido.
+## Escribe el perfil: récords, interruptor de giro, estilos desbloqueados y
+## estilo elegido.
 func save_profile() -> bool:
 	var styles: Dictionary = StyleManager.to_dict()
 	return write_json(profile_path(), {
 		"version": SAVE_VERSION,
 		"best": best,
+		"best_rotation": best_rotation,
+		"rotation_enabled": rotation_enabled,
 		"unlocked": styles["unlocked"],
 		"selected_start": styles["selected_start"],
 	})
 
 
-## Apunta un récord nuevo (si es mayor que el guardado) y guarda el perfil.
-func update_best(value: int) -> void:
-	if value > best:
+## Récord de un modo: rotation = false es el clásico y true el modo con giro.
+func best_for(rotation: bool) -> int:
+	return best_rotation if rotation else best
+
+
+## Apunta un récord nuevo en el modo indicado (si es mayor que el guardado de
+## ese modo) y guarda el perfil. El récord del otro modo no se toca.
+func update_best(value: int, rotation: bool = false) -> void:
+	if value <= best_for(rotation):
+		return
+	if rotation:
+		best_rotation = value
+	else:
 		best = value
-		save_profile()
+	save_profile()
 
 
 # --- Partida en curso --------------------------------------------------------
@@ -237,20 +273,20 @@ func detach() -> void:
 ## (No se usa la señal "placed": se emite antes de vaciar el hueco de la
 ## bandeja y se guardaría la pieza ya colocada como si siguiera ahí.)
 func _on_turn_finished() -> void:
-	update_best(_active_state.score.best)
+	update_best(_active_state.score.best, _active_state.rotation_enabled)
 	save_game(_active_state)
 
 
 ## La partida ha terminado: se apunta el récord y se borra la partida guardada.
 func _on_game_over(_score: int, game_best: int, _is_new_best: bool) -> void:
-	update_best(game_best)
+	update_best(game_best, _active_state.rotation_enabled)
 	delete_game()
 
 
 ## Guarda ahora mismo todo lo que haya en juego.
 func save_now() -> void:
 	if _active_state != null:
-		update_best(_active_state.score.best)
+		update_best(_active_state.score.best, _active_state.rotation_enabled)
 		save_game(_active_state)
 	save_profile()
 
@@ -277,6 +313,8 @@ func use_test_directory(dir: String) -> void:
 	detach()
 	base_dir = dir
 	best = 0
+	best_rotation = 0
+	rotation_enabled = false
 	_has_saved_game = false
 	DirAccess.make_dir_recursive_absolute(dir)
 	for file_name in DirAccess.get_files_at(dir):

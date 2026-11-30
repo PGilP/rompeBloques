@@ -176,10 +176,79 @@ func test_tocar_un_bloqueado_no_cambia_nada() -> void:
 
 func test_el_menu_muestra_el_record() -> void:
 	await _open()
-	_main.best_score = 1234
+	SaveService.best = 1234
 	_main.show_menu()
 	await tree.process_frame
 	assert_eq(_menu().best_label.text, "Récord: 1234")
+	_close()
+
+
+# --- Interruptor "Girar piezas" -----------------------------------------
+
+func test_el_interruptor_arranca_como_en_el_perfil() -> void:
+	StyleManager.reset()
+	SaveService.best = 2000
+	SaveService.best_rotation = 700
+	SaveService.rotation_enabled = true
+	SaveService.save_profile()
+	await _open()
+	assert_true(_menu().rotation_switch.button_pressed, "activado como se dejó")
+	assert_eq(_menu().best_label.text, "Récord: 700", "récord del modo con giro")
+	_close()
+
+
+func test_el_interruptor_arranca_apagado_sin_perfil() -> void:
+	await _open()
+	assert_true(_menu().rotation_switch.visible)
+	assert_false(_menu().rotation_switch.button_pressed)
+	_close()
+
+
+func test_cambiar_el_interruptor_cambia_el_record_y_lo_guarda() -> void:
+	StyleManager.reset()
+	SaveService.best = 2000
+	SaveService.best_rotation = 700
+	SaveService.save_profile()
+	await _open()
+	assert_eq(_menu().best_label.text, "Récord: 2000")
+	_menu().rotation_switch.button_pressed = true   # emite "toggled", como al tocarlo
+	assert_eq(_menu().best_label.text, "Récord: 700", "récord del modo con giro")
+	assert_true(SaveService.read_json(SaveService.profile_path())["rotation_enabled"], "guardado en el perfil")
+	_menu().rotation_switch.button_pressed = false
+	assert_eq(_menu().best_label.text, "Récord: 2000", "récord del clásico")
+	assert_false(SaveService.read_json(SaveService.profile_path())["rotation_enabled"])
+	_close()
+
+
+func test_jugar_con_el_interruptor_activado_empieza_con_giro() -> void:
+	await _open()
+	_menu().rotation_switch.button_pressed = true
+	_menu().play_button.pressed.emit()
+	await tree.process_frame
+	await tree.process_frame
+	assert_true(_game().state.rotation_enabled, "partida con giro")
+	_close()
+
+
+func test_jugar_con_el_interruptor_apagado_empieza_en_clasico() -> void:
+	await _open()
+	_menu().play_button.pressed.emit()
+	await tree.process_frame
+	await tree.process_frame
+	assert_false(_game().state.rotation_enabled, "partida clásica")
+	_close()
+
+
+func test_el_interruptor_sigue_al_estilo() -> void:
+	await _open()
+	StyleManager.rotation.unlock("pixel")
+	StyleManager.set_current_by_id("pixel")
+	var switch := _menu().rotation_switch
+	assert_eq(switch.text, "GIRAR PIEZAS", "mayúsculas en Píxel")
+	assert_eq(switch.get_theme_color("font_color"), StyleManager.current.text_color)
+	StyleManager.set_current_by_id("neon")
+	assert_eq(switch.text, "Girar piezas")
+	assert_eq(switch.get_theme_color("font_color"), StyleManager.current.text_color)
 	_close()
 
 

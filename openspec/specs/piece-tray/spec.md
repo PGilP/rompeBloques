@@ -14,11 +14,45 @@ La bandeja SHALL mostrar debajo del tablero tres huecos, cada uno con una pieza 
 - **THEN** los tres huecos muestran una pieza cada uno
 
 ### Requirement: Arrastrar una pieza
-Al tocar una pieza de la bandeja, la pieza SHALL ampliarse al tamaño de las celdas del tablero y seguir al dedo, desplazada hacia arriba para que el dedo no la tape.
+Cuando el jugador toca una pieza de la bandeja y desplaza el dedo, la pieza SHALL ampliarse al tamaño de las celdas del tablero y seguir al dedo, desplazada hacia arriba para que el dedo no la tape. Mientras el dedo no se desplace, la pieza SHALL quedarse en su hueco sin moverse ni ampliarse. Esto se aplica en los dos modos.
 
 #### Scenario: Empezar a arrastrar
 - **WHEN** el jugador toca una pieza de la bandeja y mueve el dedo
 - **THEN** la pieza se muestra a tamaño de tablero por encima del dedo y lo sigue
+
+#### Scenario: Tocar sin mover
+- **WHEN** el jugador toca una pieza de la bandeja y levanta el dedo sin moverlo
+- **THEN** la pieza no sale de su hueco ni cambia de tamaño (en el modo con giro, solo gira)
+
+### Requirement: Girar una pieza tocándola
+En el modo con giro, tocar una pieza de la bandeja sin desplazar el dedo SHALL girarla 90° en sentido horario, con una animación de como máximo 0,2 segundos, y dejarla en su hueco, sin que llegue a levantarse. Si el dedo se desplaza, es un arrastre normal y la pieza no SHALL girar.
+
+#### Scenario: Tocar para girar
+- **WHEN** en el modo con giro el jugador toca la T que apunta hacia abajo y levanta el dedo sin moverlo
+- **THEN** la pieza gira con una animación breve y queda en su hueco como la T que apunta hacia la izquierda
+
+#### Scenario: Cuatro toques
+- **WHEN** en el modo con giro el jugador toca 4 veces la misma pieza
+- **THEN** la pieza vuelve a su orientación inicial
+
+#### Scenario: Arrastrar no gira
+- **WHEN** en el modo con giro el jugador toca una pieza y la arrastra hasta el tablero
+- **THEN** la pieza se coloca con la orientación que tenía, sin girar
+
+#### Scenario: Pieza girada que vuelve a caber
+- **WHEN** en el modo con giro una línea de 4 vertical no cabe pero en horizontal sí, y el jugador la gira
+- **THEN** la pieza queda en horizontal y puede colocarse en el hueco horizontal
+
+### Requirement: Girar no es una jugada
+Girar una pieza no SHALL contar como colocación: no cambia la puntuación, la racha ni el tablero. Con la partida terminada no SHALL poder girarse ninguna pieza.
+
+#### Scenario: Girar no puntúa
+- **WHEN** en el modo con giro el jugador gira una pieza
+- **THEN** la puntuación, la racha y el tablero no cambian
+
+#### Scenario: Partida terminada
+- **WHEN** se muestra la pantalla de fin de partida y el jugador toca una pieza de la bandeja
+- **THEN** la pieza no gira
 
 ### Requirement: Soltar sobre el tablero
 Al soltar, la pieza SHALL colocarse en las celdas más cercanas a su posición si la colocación es válida. Si no lo es, SHALL volver a su hueco de la bandeja.

@@ -1,9 +1,14 @@
 ## La bandeja: muestra las 3 piezas de la tanda y gestiona el arrastre.
 ##
-## Al tocar un hueco con pieza, aparece una copia a tamaño de tablero por
-## encima del dedo que lo sigue. Mientras se arrastra, el tablero muestra la
-## sombra de dónde caería. Al soltar, la bandeja pide colocarla; si no se
-## puede, la pieza vuelve volando a su hueco.
+## Al tocar un hueco con pieza no pasa nada visible todavía. Si el dedo se
+## mueve más de TAP_MAX_DISTANCE, la pieza se "levanta": aparece una copia a
+## tamaño de tablero por encima del dedo que lo sigue. Mientras se arrastra,
+## el tablero muestra la sombra de dónde caería. Al soltar, la bandeja pide
+## colocarla; si no se puede, la pieza vuelve volando a su hueco.
+##
+## Si el dedo se levanta sin haberse movido tanto (un "tap"), la pieza no
+## llega a salir de su hueco: en el modo con giro se gira 90° con una
+## animación corta, y en el modo clásico no pasa nada.
 class_name TrayView
 extends Control
 
@@ -19,6 +24,14 @@ const DIMMED_ALPHA: float = 0.4
 
 ## Duración, en segundos, de la vuelta de una pieza a su hueco.
 const RETURN_TIME: float = 0.15
+
+## Distancia máxima, en celdas del tablero, que puede moverse el dedo entre
+## pulsar y soltar para que cuente como tap (y no como arrastre). Se mide en
+## celdas y no en píxeles para que se sienta igual en cualquier pantalla.
+const TAP_MAX_DISTANCE: float = 0.3
+
+## Duración, en segundos, de la animación de giro de una pieza.
+const ROTATE_TIME: float = 0.12
 
 ## Estado de la partida (para saber qué piezas hay). Lo asigna el controlador.
 var state: GameState
@@ -44,8 +57,17 @@ var _drag_slot: int = -1
 ## tiene un índice; solo hacemos caso al que empezó el arrastre.
 var _drag_finger: int = -1
 
+## Pieza pulsada que todavía no se ha levantado: su hueco y el dedo que la
+## toca (-1 si no hay ninguna). Si el dedo se mueve lo bastante, pasa a
+## arrastrarse; si se suelta antes, es un tap.
+var _touch_slot: int = -1
+var _touch_finger: int = -1
+
 ## Última posición del dedo que arrastra.
 var _drag_finger_position: Vector2
+
+## Posición donde el dedo tocó la pieza (para saber cuánto se ha movido).
+var _drag_start_position: Vector2
 
 ## Copia de la pieza que sigue al dedo.
 var _drag_view: PieceView
@@ -58,17 +80,22 @@ var _returning_slot: int = -1
 var _returning_view: PieceView
 var _return_tween: Tween
 
+## Animación de giro de cada hueco (null si ese hueco no está girando).
+var _rotate_tweens: Array[Tween] = []
+
 
 func _ready() -> void:
 	for i in GameState.TRAY_SIZE:
 		var view := PieceView.new()
 		add_child(view)
 		_slot_views.append(view)
+		_rotate_tweens.append(null)
 	resized.connect(_layout)
 
 
 ## Vuelve a leer la bandeja del estado, recoloca las piezas y atenúa las que
-## no caben en ningún sitio del tablero.
+## no caben en ningún sitio del tablero (en el modo con giro, en ninguna de
+## sus orientaciones: GameState.piece_fits decide, igual que el fin de partida).
 func refresh() -> void:
 	for i in _slot_views.size():
 		var piece := state.tray_piece(i) if state != null else null
@@ -76,7 +103,7 @@ func refresh() -> void:
 		view.piece = piece
 		# La pieza que se arrastra o que está volviendo no se ve en su hueco.
 		view.visible = piece != null and i != _drag_slot and i != _returning_slot
-		var fits: bool = piece != null and state.board.fits_anywhere(piece)
+		var fits: bool = piece != null and state.piece_fits(piece)
 		view.modulate.a = 1.0 if fits else DIMMED_ALPHA
 	_layout()
 
@@ -119,6 +146,9 @@ func tray_cell_size() -> float:
 
 
 ## Centra cada pieza en su hueco, reducida.
+##
+## Las vistas de los huecos tienen el origen en el centro de la pieza (con
+## draw_offset), para que al animar el giro la pieza gire sobre sí misma.
 func _layout() -> void:
 	for i in _slot_views.size():
 		var view := _slot_views[i]
@@ -129,7 +159,8 @@ func _layout() -> void:
 		var cell: float = minf(tray_cell_size(),
 			minf(rect.size.x * 0.9 / view.piece.size.x, rect.size.y * 0.9 / view.piece.size.y))
 		view.cell_size = cell
-		view.position = rect.get_center() - view.pixel_size() / 2.0
+		view.draw_offset = -view.pixel_size() / 2.0
+		view.position = rect.get_center()
 
 
 ## _input recibe todos los eventos de entrada (toques, arrastres...) antes
@@ -141,16 +172,26 @@ func _layout() -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			_try_start_drag(event.index, event.position)
+			_try_touch(event.index, event.position)
 		elif event.index == _drag_finger:
 			_end_drag()
-	elif event is InputEventScreenDrag and event.index == _drag_finger:
-		_move_drag(event.position)
+		elif event.index == _touch_finger:
+			_end_tap()
+	elif event is InputEventScreenDrag:
+		if event.index == _drag_finger:
+			_move_drag(event.position)
+		elif event.index == _touch_finger and \
+				event.position.distance_to(_drag_start_position) > _tap_max_pixels():
+			# El dedo se ha movido lo bastante: ya no es un tap, es un arrastre.
+			_lift(event.position)
 
 
-func _try_start_drag(finger: int, position_on_screen: Vector2) -> void:
-	# Una pieza a la vez: si ya hay un dedo arrastrando, los demás se ignoran.
-	if not enabled or is_dragging() or state == null:
+## Un dedo pulsa la pantalla: si es sobre una pieza, se apunta el toque. La
+## pieza aún no se mueve; eso lo decide lo que haga el dedo después.
+func _try_touch(finger: int, position_on_screen: Vector2) -> void:
+	# Una pieza a la vez: si ya hay un dedo tocando o arrastrando, los demás
+	# se ignoran.
+	if not enabled or is_dragging() or _touch_finger != -1 or state == null:
 		return
 	for i in _slot_views.size():
 		var slot_on_screen := Rect2(global_position + slot_rect(i).position, slot_rect(i).size)
@@ -158,21 +199,45 @@ func _try_start_drag(finger: int, position_on_screen: Vector2) -> void:
 			# Si esta pieza aún estaba volviendo a su hueco, se corta la vuelta.
 			if i == _returning_slot:
 				_finish_return()
-			_drag_slot = i
-			_drag_finger = finger
-			_drag_view = PieceView.new()
-			_drag_view.piece = state.tray_piece(i)
-			_drag_view.cell_size = board_view.cell_size()
-			# top_level: su posición es global, no relativa a la bandeja.
-			_drag_view.top_level = true
-			# z_index alto: se dibuja por encima de todo lo demás.
-			_drag_view.z_index = 100
-			add_child(_drag_view)
-			_slot_views[i].visible = false
-			_move_drag(position_on_screen)
+			# Y si estaba girando, el giro se termina al momento.
+			_finish_rotation(i)
+			_touch_slot = i
+			_touch_finger = finger
+			_drag_start_position = position_on_screen
 			# Marca el evento como usado para que nadie más lo procese.
 			get_viewport().set_input_as_handled()
 			return
+
+
+## Levanta la pieza tocada: aparece la copia a tamaño de tablero sobre el dedo
+## y el toque pasa a ser un arrastre.
+func _lift(position_on_screen: Vector2) -> void:
+	var slot := _touch_slot
+	_drag_slot = slot
+	_drag_finger = _touch_finger
+	_touch_slot = -1
+	_touch_finger = -1
+	_drag_view = PieceView.new()
+	_drag_view.piece = state.tray_piece(slot)
+	_drag_view.cell_size = board_view.cell_size()
+	# top_level: su posición es global, no relativa a la bandeja.
+	_drag_view.top_level = true
+	# z_index alto: se dibuja por encima de todo lo demás.
+	_drag_view.z_index = 100
+	add_child(_drag_view)
+	_slot_views[slot].visible = false
+	_move_drag(position_on_screen)
+
+
+## El dedo se ha levantado sin llegar a mover la pieza: es un tap. En el modo
+## con giro la pieza gira en su hueco (rotate_tray_piece emite tray_changed y
+## la bandeja se repinta); en el modo clásico no pasa nada.
+func _end_tap() -> void:
+	var slot := _touch_slot
+	_touch_slot = -1
+	_touch_finger = -1
+	if state.rotation_enabled and state.rotate_tray_piece(slot):
+		_animate_rotation(slot)
 
 
 func _move_drag(finger_position: Vector2) -> void:
@@ -219,10 +284,13 @@ func _animate_return(slot: int, view: PieceView) -> void:
 	_returning_view = view
 	refresh()   # mantiene oculta la pieza del hueco mientras vuelve
 	var target := _slot_views[slot]
+	# La vista del hueco tiene el origen en el centro de la pieza; la copia
+	# arrastrada, en la esquina. Se apunta a la esquina de la del hueco.
+	var target_corner: Vector2 = target.global_position + target.draw_offset
 	# Un Tween anima propiedades a lo largo del tiempo. "set_parallel" hace
 	# que las dos animaciones (posición y tamaño) ocurran a la vez.
 	_return_tween = create_tween().set_parallel()
-	_return_tween.tween_property(view, "global_position", target.global_position, RETURN_TIME)
+	_return_tween.tween_property(view, "global_position", target_corner, RETURN_TIME)
 	_return_tween.tween_property(view, "cell_size", target.cell_size, RETURN_TIME)
 	_return_tween.chain().tween_callback(_finish_return)
 
@@ -237,3 +305,30 @@ func _finish_return() -> void:
 		_returning_view = null
 	_returning_slot = -1
 	refresh()
+
+
+## Distancia máxima en píxeles que puede moverse el dedo para que el toque
+## siga contando como tap (TAP_MAX_DISTANCE está en celdas del tablero).
+func _tap_max_pixels() -> float:
+	return TAP_MAX_DISTANCE * board_view.cell_size()
+
+
+## Anima el giro de la pieza de un hueco. La vista ya muestra la pieza girada:
+## se empieza con ella girada -90° (así se ve como la orientación anterior) y
+## se lleva a 0°, de modo que parece que gira 90° en sentido horario.
+func _animate_rotation(slot: int) -> void:
+	_finish_rotation(slot)
+	var view := _slot_views[slot]
+	view.rotation = -PI / 2.0
+	var tween := create_tween()
+	tween.tween_property(view, "rotation", 0.0, ROTATE_TIME)
+	tween.tween_callback(_finish_rotation.bind(slot))
+	_rotate_tweens[slot] = tween
+
+
+## Corta la animación de giro de un hueco (si la hay) y deja la pieza recta.
+func _finish_rotation(slot: int) -> void:
+	if _rotate_tweens[slot] != null:
+		_rotate_tweens[slot].kill()
+		_rotate_tweens[slot] = null
+	_slot_views[slot].rotation = 0.0

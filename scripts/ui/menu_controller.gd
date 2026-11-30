@@ -1,5 +1,9 @@
-## Controlador del menú principal: nombre, récord, botón Jugar y selector
-## del estilo con el que empiezan las partidas.
+## Controlador del menú principal: nombre, récord, botón Jugar, interruptor
+## "Girar piezas" y selector del estilo con el que empiezan las partidas.
+##
+## El interruptor elige el modo de las partidas nuevas (clásico o con giro).
+## Su posición se guarda en el perfil (SaveService.rotation_enabled) y el
+## récord mostrado es siempre el del modo marcado.
 ##
 ## Solo muestra y avisa: no sabe cómo se arranca una partida. Cuando se pulsa
 ## "Jugar" o "Continuar" emite una señal y quien lo instanció (main.gd) cambia
@@ -33,9 +37,11 @@ const BREATH_PERIOD: float = 1.2
 @onready var best_label: Label = %BestLabel
 @onready var continue_button: Button = %ContinueButton
 @onready var play_button: Button = %PlayButton
+@onready var rotation_switch: CheckButton = %RotationSwitch
 @onready var style_grid: GridContainer = %StyleGrid
 
-## Récord a mostrar. Lo fija main.gd antes de añadir la pantalla al árbol.
+## Récord a mostrar (el del modo marcado en el interruptor). Lo fija main.gd
+## antes de añadir la pantalla al árbol, y cambia al mover el interruptor.
 var best: int = 0
 ## Si hay partida guardada. También lo fija main.gd antes de añadir la pantalla.
 var has_saved_game: bool = false
@@ -52,6 +58,10 @@ func _ready() -> void:
 	StyleManager.apply_selected()
 	best_label.text = "Récord: %d" % best
 	play_button.pressed.connect(play_pressed.emit)
+	# El interruptor arranca como se dejó la última vez. set_pressed_no_signal
+	# lo cambia sin emitir "toggled", para no guardar el perfil al abrir.
+	rotation_switch.set_pressed_no_signal(SaveService.rotation_enabled)
+	rotation_switch.toggled.connect(_on_rotation_toggled)
 	# El botón "Continuar" está oculto salvo que haya una partida guardada.
 	# Un nodo oculto no ocupa sitio en el VBoxContainer, así que el resto del
 	# menú no deja ningún hueco.
@@ -130,6 +140,16 @@ func _on_style_chosen(style_id: String) -> void:
 	if StyleManager.select_start(style_id):
 		for swatch in _swatches:
 			swatch.refresh()
+
+
+## Se ha movido el interruptor "Girar piezas": se guarda en el perfil y se
+## muestra el récord del modo elegido. No afecta a la partida guardada:
+## "Continuar" la reanuda en el modo en que se empezó.
+func _on_rotation_toggled(enabled: bool) -> void:
+	SaveService.rotation_enabled = enabled
+	SaveService.save_profile()
+	best = SaveService.best_for(enabled)
+	best_label.text = "Récord: %d" % best
 
 
 ## Botón atrás de Android (o Esc en el PC): en el menú no hay nada que cerrar

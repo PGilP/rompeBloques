@@ -34,9 +34,10 @@ const BASE_MARGIN: int = 24
 @onready var resume_button: Button = %ResumeButton
 @onready var exit_button: Button = %ExitButton
 
-## Récord con el que empieza la sesión. Lo fija quien crea la pantalla (antes
-## de añadirla al árbol) para que el récord sobreviva entre partidas.
-var initial_best: int = 0
+## Modo de la partida nueva: false = clásico, true = con giro. Lo fija main.gd
+## (desde el interruptor del menú) antes de añadir la pantalla al árbol. Al
+## continuar una partida guardada no se usa: manda el modo de la partida.
+var rotation_enabled: bool = false
 
 ## true = al abrir la pantalla se restaura la partida guardada ("Continuar").
 ## false = partida nueva ("Jugar"). Lo fija main.gd antes de añadirla al árbol.
@@ -51,7 +52,9 @@ var haptics: Haptics = Haptics.new()
 
 func _ready() -> void:
 	state = GameState.new()
-	state.score.best = initial_best
+	state.rotation_enabled = rotation_enabled
+	# Cada modo tiene su récord; se usa el del modo de la partida.
+	state.score.best = SaveService.best_for(rotation_enabled)
 	# SaveService vigila la partida: la guarda tras cada colocación y la borra
 	# al terminar.
 	SaveService.attach(state)
@@ -87,10 +90,23 @@ func _ready() -> void:
 	# Cuando un estilo se desbloquea por primera vez, se avisa con un texto.
 	StyleManager.style_unlocked.connect(effects_layer.show_new_style)
 
+	# Antes de cargar se pone el récord del clásico: las partidas guardadas
+	# antes de existir el modo con giro (las únicas a las que les pueden faltar
+	# datos que se rellenan con el récord) son siempre del modo clásico.
+	if resume_saved:
+		state.score.best = SaveService.best_for(false)
 	if resume_saved and SaveService.load_game(state):
-		# Partida restaurada: la bandeja se vuelve a activar y no se toca nada más.
+		# Partida restaurada en el modo en que se empezó, sea cual sea el
+		# interruptor del menú. Ya se sabe su modo: se pone el récord de ese
+		# modo (nunca por debajo de los puntos) y se avisa al marcador.
+		state.score.best = maxi(SaveService.best_for(state.rotation_enabled), state.score.score)
+		state.score_changed.emit(state.score.score, state.score.best, state.score.streak)
 		tray_view.enabled = true
 	else:
+		# Si no se ha podido continuar, la partida nueva usa el modo y el
+		# récord elegidos en el menú.
+		state.rotation_enabled = rotation_enabled
+		state.score.best = SaveService.best_for(rotation_enabled)
 		# Sin partida guardada (o dañada): se empieza una nueva.
 		start_new_game()
 

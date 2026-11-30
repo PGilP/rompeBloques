@@ -147,6 +147,66 @@ func test_perfil_con_estilos_invalidos_no_se_aplica_a_medias() -> void:
 	assert_false(SaveService.load_profile(), "versión desconocida")
 
 
+func test_perfil_anterior_al_modo_con_giro() -> void:
+	StyleManager.reset()
+	SaveService.write_json(SaveService.profile_path(), {
+		"version": 1, "best": 959, "unlocked": ["neon"], "selected_start": "neon"})
+	assert_true(SaveService.load_profile())
+	assert_eq(SaveService.best_for(false), 959, "récord del clásico")
+	assert_eq(SaveService.best_for(true), 0, "récord con giro")
+	assert_false(SaveService.rotation_enabled, "interruptor apagado")
+
+
+func test_records_por_modo_e_interruptor_se_guardan_y_restauran() -> void:
+	StyleManager.reset()
+	SaveService.best = 2000
+	SaveService.best_rotation = 1200
+	SaveService.rotation_enabled = true
+	assert_true(SaveService.save_profile())
+
+	SaveService.best = 0
+	SaveService.best_rotation = 0
+	SaveService.rotation_enabled = false
+	assert_true(SaveService.load_profile())
+	assert_eq(SaveService.best, 2000)
+	assert_eq(SaveService.best_rotation, 1200)
+	assert_true(SaveService.rotation_enabled)
+	StyleManager.reset()
+
+
+func test_update_best_solo_toca_el_record_de_su_modo() -> void:
+	StyleManager.reset()
+	SaveService.best = 2000
+	SaveService.best_rotation = 500
+	SaveService.update_best(900, true)
+	assert_eq(SaveService.best_rotation, 900, "sube el récord con giro")
+	assert_eq(SaveService.best, 2000, "el clásico no cambia")
+	SaveService.update_best(800, true)
+	assert_eq(SaveService.best_rotation, 900, "uno menor no lo sustituye")
+	SaveService.update_best(2100, false)
+	assert_eq(SaveService.best, 2100)
+	assert_eq(SaveService.best_rotation, 900)
+	var saved: Dictionary = SaveService.read_json(SaveService.profile_path())
+	assert_eq(int(saved["best"]), 2100)
+	assert_eq(int(saved["best_rotation"]), 900)
+
+
+func test_datos_de_giro_invalidos_invalidan_el_perfil() -> void:
+	for bad in [{"best_rotation": -1}, {"best_rotation": "mucho"}, {"rotation_enabled": "sí"},
+			{"rotation_enabled": 1}]:
+		StyleManager.reset()
+		var data: Dictionary = {"version": 1, "best": 3000, "unlocked": ["neon", "wood"],
+			"selected_start": "wood", "best_rotation": 40, "rotation_enabled": true}
+		data.merge(bad, true)
+		SaveService.write_json(SaveService.profile_path(), data)
+		assert_false(SaveService.load_profile(), str(bad))
+		assert_eq(SaveService.best, 0, str(bad) + ": récord clásico a 0")
+		assert_eq(SaveService.best_rotation, 0, str(bad) + ": récord con giro a 0")
+		assert_false(SaveService.rotation_enabled, str(bad) + ": interruptor apagado")
+		assert_false(StyleManager.is_unlocked("wood"), str(bad) + ": solo Neón")
+	StyleManager.reset()
+
+
 # --- Partida guardada ----------------------------------------------------------
 
 func test_partida_se_guarda_y_se_restaura_con_su_estilo() -> void:

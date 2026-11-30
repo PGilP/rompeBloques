@@ -10,6 +10,7 @@ const EXPECTED_GROUPS: Dictionary = {
 	"line5": {"count": 2, "cells": 5},
 	"square2": {"count": 1, "cells": 4},
 	"square3": {"count": 1, "cells": 9},
+	"rect6": {"count": 2, "cells": 6},
 	"corner3": {"count": 4, "cells": 3},
 	"l5": {"count": 4, "cells": 5},
 	"l4": {"count": 8, "cells": 4},
@@ -18,9 +19,9 @@ const EXPECTED_GROUPS: Dictionary = {
 }
 
 
-func test_hay_35_piezas_con_id_unico() -> void:
+func test_hay_37_piezas_con_id_unico() -> void:
 	var pieces := PieceCatalog.all()
-	assert_eq(pieces.size(), 35, "número de piezas")
+	assert_eq(pieces.size(), 37, "número de piezas")
 	var ids := {}
 	for piece in pieces:
 		assert_false(ids.has(piece.id), "id repetido " + piece.id)
@@ -72,7 +73,49 @@ func test_celdas_conectadas() -> void:
 func test_buscar_por_id() -> void:
 	assert_eq(PieceCatalog.by_id("t_down").cells, [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(1, 1)] as Array[Vector2i])
 	assert_eq(PieceCatalog.by_id("square3").size, Vector2i(3, 3))
+	assert_eq(PieceCatalog.by_id("rect6_h").size, Vector2i(3, 2))
+	assert_eq(PieceCatalog.by_id("rect6_v").size, Vector2i(2, 3))
 	assert_eq(PieceCatalog.by_id("no_existe"), null)
+
+
+# --- Giros (modo con giro) ----------------------------------------------
+
+func test_cada_pieza_gira_a_otra_del_catalogo() -> void:
+	for piece in PieceCatalog.all():
+		var rotated := PieceCatalog.by_id(PieceCatalog.rotated_id(piece.id))
+		assert_true(rotated != null, "giro de " + piece.id)
+		if rotated == null:
+			continue
+		assert_eq(rotated.family, piece.family, "familia del giro de " + piece.id)
+		assert_eq(rotated.group, piece.group, "grupo del giro de " + piece.id)
+		assert_eq(rotated.cell_count(), piece.cell_count(), "celdas del giro de " + piece.id)
+		assert_eq(rotated.size, Vector2i(piece.size.y, piece.size.x), "tamaño del giro de " + piece.id)
+
+
+func test_cuatro_giros_vuelven_al_original() -> void:
+	for piece in PieceCatalog.all():
+		var id := piece.id
+		for i in 4:
+			id = PieceCatalog.rotated_id(id)
+		assert_eq(id, piece.id, "4 giros de " + piece.id)
+
+
+func test_giros_concretos() -> void:
+	assert_eq(PieceCatalog.rotated_id("t_down"), "t_left")
+	assert_eq(PieceCatalog.rotated_id("line4_v"), "line4_h")
+	assert_eq(PieceCatalog.rotated_id("square2"), "square2")
+	assert_eq(PieceCatalog.rotated_id("rect6_h"), "rect6_v")
+	assert_eq(PieceCatalog.rotated_id("no_existe"), "")
+
+
+func test_orientaciones() -> void:
+	assert_eq(PieceCatalog.orientations("dot").size(), 1, "punto")
+	assert_eq(PieceCatalog.orientations("line2_h").size(), 2, "línea de 2")
+	assert_eq(PieceCatalog.orientations("line5_v").size(), 2, "línea de 5")
+	var t := PieceCatalog.orientations("t_up")
+	assert_eq(t.size(), 4, "T")
+	assert_eq(t[0].id, "t_up", "la primera es la propia pieza")
+	assert_eq(PieceCatalog.orientations("no_existe").size(), 0)
 
 
 ## Cuenta cuántas celdas se alcanzan desde la primera moviéndose solo por

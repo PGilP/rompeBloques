@@ -121,6 +121,55 @@ func test_jugar_con_partida_guardada_empieza_de_cero_y_descarta_la_anterior() ->
 	_close()
 
 
+# --- Modo con giro ------------------------------------------------------------------
+
+func test_partida_con_giro_usa_y_actualiza_solo_su_record() -> void:
+	_save_profile(2000, 500, true)
+	await _play()
+	assert_true(_game().state.rotation_enabled, "el interruptor activado da una partida con giro")
+	assert_eq(_game().state.score.best, 500, "récord del modo con giro")
+	assert_eq(_game().hud_view.best_value.text, "500", "el marcador muestra el récord con giro")
+	_game().state.score.score = 899
+	_end_game()   # +1 punto: 900
+	assert_true(_game().game_over_layer.visible)
+	assert_eq(_game().final_best_label.text, "Récord: 900")
+	assert_true(_game().new_best_label.visible, "¡Nuevo récord! en el modo con giro")
+	assert_eq(SaveService.best_rotation, 900, "sube el récord con giro")
+	assert_eq(SaveService.best, 2000, "el récord clásico no cambia")
+	_close()
+
+
+func test_partida_clasica_usa_el_record_clasico() -> void:
+	_save_profile(2000, 500, false)
+	await _play()
+	assert_false(_game().state.rotation_enabled)
+	assert_eq(_game().hud_view.best_value.text, "2000")
+	_close()
+
+
+func test_continuar_una_partida_con_giro_con_el_interruptor_apagado() -> void:
+	_save_profile(2000, 500, true)
+	await _play()
+	_game().state.place_from_tray(0, Vector2i(2, 2))
+	_game().pause_button.pressed.emit()
+	_game().exit_button.pressed.emit()
+	await tree.process_frame
+	SaveService.rotation_enabled = false   # el jugador apaga el interruptor
+	_menu().continue_button.pressed.emit()
+	await tree.process_frame
+	await tree.process_frame
+	assert_true(_game().state.rotation_enabled, "sigue en el modo con giro")
+	assert_eq(_game().state.score.best, 500, "con el récord del modo con giro")
+	assert_eq(_game().hud_view.best_value.text, "500")
+	var piece_id: String = ""
+	for slot in GameState.TRAY_SIZE:
+		if _game().state.rotate_tray_piece(slot):
+			piece_id = _game().state.tray[slot]
+			break
+	assert_false(piece_id.is_empty(), "tocar una pieza la gira")
+	_close()
+
+
 # --- Fin de partida -----------------------------------------------------------------
 
 func test_perder_y_reabrir_no_ofrece_continuar() -> void:
@@ -255,11 +304,13 @@ func _play() -> void:
 
 
 ## Simula cerrar la app: se libera la pantalla y se pierde todo lo que había en
-## memoria (StyleManager y el récord de SaveService), pero no lo escrito en disco.
+## memoria (StyleManager, los récords y el interruptor de SaveService), pero no lo escrito en disco.
 func _reopen_app() -> void:
 	_close()
 	StyleManager.reset()
 	SaveService.best = 0
+	SaveService.best_rotation = 0
+	SaveService.rotation_enabled = false
 
 
 func _close() -> void:
@@ -285,3 +336,13 @@ func _end_game() -> void:
 	board.set_cell(0, 1, BoardModel.EMPTY)
 	_game().state.tray.assign(["dot", "square3", ""])
 	_game().state.place_from_tray(0, Vector2i(0, 0))
+
+
+## Escribe en disco un perfil con estos récords e interruptor (solo Neón), como
+## si la app se hubiera cerrado así. main.tscn lo leerá al abrirse.
+func _save_profile(best: int, best_rotation: int, rotation_enabled: bool) -> void:
+	StyleManager.reset()
+	SaveService.best = best
+	SaveService.best_rotation = best_rotation
+	SaveService.rotation_enabled = rotation_enabled
+	SaveService.save_profile()

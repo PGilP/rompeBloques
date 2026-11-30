@@ -223,6 +223,84 @@ func test_partida_nueva_reinicia_puntos_y_conserva_record() -> void:
 	assert_true(state.score.best >= 796)
 
 
+# --- Modo con giro --------------------------------------------------------
+
+func test_girar_cambia_la_pieza_sin_tocar_puntos_ni_tablero() -> void:
+	var state := _started(["t_down", "dot", "dot"])
+	state.rotation_enabled = true
+	state.score.score = 120
+	state.score.streak = 2
+	state.board.set_cell(3, 3, PieceCatalog.Family.T)
+	var log := SignalLog.new()
+	log.watch(state)
+	var turns: Array[int] = [0]
+	state.turn_finished.connect(func() -> void: turns[0] += 1)
+	var scores: Array[int] = [0]
+	state.score_changed.connect(func(_s: int, _b: int, _k: int) -> void: scores[0] += 1)
+
+	assert_true(state.rotate_tray_piece(0))
+	assert_eq(state.tray, ["t_left", "dot", "dot"] as Array[String])
+	assert_eq(log.events, ["tray"] as Array[String], "solo cambia la bandeja")
+	assert_eq(turns[0], 1, "turn_finished para que se guarde")
+	assert_eq(scores[0], 0, "la puntuación no cambia")
+	assert_eq(state.score.score, 120)
+	assert_eq(state.score.streak, 2)
+	assert_eq(state.board.filled_count(), 1)
+
+
+func test_cuatro_giros_dejan_la_pieza_igual() -> void:
+	var state := _started(["t_down", "dot", "dot"])
+	state.rotation_enabled = true
+	for i in 4:
+		state.rotate_tray_piece(0)
+	assert_eq(state.tray[0], "t_down")
+
+
+func test_en_el_modo_clasico_no_se_gira() -> void:
+	var state := _started(["t_down", "dot", "dot"])
+	var log := SignalLog.new()
+	log.watch(state)
+	assert_false(state.rotate_tray_piece(0))
+	assert_eq(state.tray[0], "t_down")
+	assert_eq(log.events, [] as Array[String])
+
+
+func test_no_se_gira_un_hueco_vacio_ni_fuera_de_rango() -> void:
+	var state := _started(["t_down", "", "dot"])
+	state.rotation_enabled = true
+	assert_false(state.rotate_tray_piece(1), "hueco vacío")
+	assert_false(state.rotate_tray_piece(-1), "hueco -1")
+	assert_false(state.rotate_tray_piece(3), "hueco 3")
+	assert_eq(state.tray, ["t_down", "", "dot"] as Array[String])
+
+
+func test_con_la_partida_terminada_no_se_gira() -> void:
+	var state := _started(["dot", "square3", ""])
+	state.rotation_enabled = true
+	_fill_leaving_diagonal(state.board)
+	state.place_from_tray(0, Vector2i(0, 0))
+	assert_true(state.is_over)
+	assert_false(state.rotate_tray_piece(1))
+	assert_eq(state.tray[1], "square3")
+
+
+func test_cabe_girada_la_partida_sigue_con_giro() -> void:
+	var state := _started(["dot", "line4_v", ""])
+	state.rotation_enabled = true
+	_fill_leaving_horizontal_gap(state.board)
+	assert_true(state.place_from_tray(0, Vector2i(7, 7)))
+	assert_false(state.is_over, "la línea de 4 cabe en horizontal")
+	assert_true(state.piece_fits(state.tray_piece(1)))
+
+
+func test_cabe_girada_la_partida_termina_sin_giro() -> void:
+	var state := _started(["dot", "line4_v", ""])
+	_fill_leaving_horizontal_gap(state.board)
+	assert_true(state.place_from_tray(0, Vector2i(7, 7)))
+	assert_true(state.is_over, "en el modo clásico no se puede girar")
+	assert_false(state.piece_fits(PieceCatalog.by_id("line4_v")))
+
+
 # --- Ayudas -------------------------------------------------------------
 
 func _fake(batches: Array) -> FakeGenerator:
@@ -248,3 +326,16 @@ func _fill_leaving_diagonal(board: BoardModel) -> void:
 		board.set_cell(i, i, BoardModel.EMPTY)
 	board.set_cell(1, 0, BoardModel.EMPTY)
 	board.set_cell(0, 1, BoardModel.EMPTY)
+
+
+## Llena el tablero dejando vacías (0,0)-(3,0), donde cabe una línea de 4
+## horizontal, y un hueco suelto en cada fila y columna restante, para que
+## ninguna línea esté completa. Colocar un punto en (7,7) no completa ninguna
+## línea, y después la línea de 4 solo cabe en horizontal.
+func _fill_leaving_horizontal_gap(board: BoardModel) -> void:
+	board.cells.fill(PieceCatalog.Family.SQUARE)
+	for x in 4:
+		board.set_cell(x, 0, BoardModel.EMPTY)
+	for cell in [Vector2i(4, 1), Vector2i(5, 2), Vector2i(6, 3), Vector2i(7, 4),
+			Vector2i(4, 5), Vector2i(5, 6), Vector2i(6, 7), Vector2i(7, 7)]:
+		board.set_cell(cell.x, cell.y, BoardModel.EMPTY)

@@ -50,6 +50,11 @@ var tray: Array[String] = []
 ## true cuando la partida ha terminado.
 var is_over: bool = false
 
+## Modo de la partida: false es el clásico (las piezas no se giran) y true el
+## modo con giro (tocar una pieza de la bandeja la gira). Se fija antes de
+## new_game() y no cambia durante la partida; from_dict() lo restaura.
+var rotation_enabled: bool = false
+
 var generator: PieceGenerator
 
 
@@ -129,6 +134,35 @@ func place_from_tray(slot: int, origin: Vector2i) -> bool:
 	return true
 
 
+## Gira 90° en sentido horario la pieza del hueco "slot". Solo funciona en el
+## modo con giro, con la partida en marcha y si el hueco tiene pieza; si no,
+## devuelve false y no cambia nada.
+##
+## Girar no es una jugada: no toca el tablero ni la puntuación. Se emite
+## turn_finished para que la partida se guarde con la pieza ya girada.
+func rotate_tray_piece(slot: int) -> bool:
+	if not rotation_enabled or is_over or slot < 0 or slot >= TRAY_SIZE:
+		return false
+	if tray[slot].is_empty():
+		return false
+	tray[slot] = PieceCatalog.rotated_id(tray[slot])
+	tray_changed.emit()
+	turn_finished.emit()
+	return true
+
+
+## Indica si la pieza cabe en algún sitio del tablero. En el modo con giro
+## basta con que quepa alguna de sus orientaciones. La usan el fin de partida
+## y el atenuado de la bandeja, para que las dos reglas coincidan siempre.
+func piece_fits(piece: PieceShape) -> bool:
+	if not rotation_enabled:
+		return board.fits_anywhere(piece)
+	for orientation in PieceCatalog.orientations(piece.id):
+		if board.fits_anywhere(orientation):
+			return true
+	return false
+
+
 ## Comprueba si alguna pieza de la bandeja cabe. Si ninguna cabe, termina la
 ## partida y emite game_over. Devuelve true si la partida ha terminado.
 func check_game_over() -> bool:
@@ -136,7 +170,7 @@ func check_game_over() -> bool:
 		return true
 	for slot in TRAY_SIZE:
 		var piece := tray_piece(slot)
-		if piece != null and board.fits_anywhere(piece):
+		if piece != null and piece_fits(piece):
 			return false
 	is_over = true
 	game_over.emit(score.score, score.best, score.is_new_best())
@@ -151,6 +185,7 @@ func to_dict() -> Dictionary:
 		"version": SAVE_VERSION,
 		"board": board.cells.duplicate(),
 		"tray": tray.duplicate(),
+		"rotation": rotation_enabled,
 	}
 	data.merge(score.to_dict())
 	return data
@@ -191,6 +226,14 @@ func from_dict(data: Dictionary) -> bool:
 	if new_tray.all(func(id: String) -> bool: return id.is_empty()):
 		return false
 
+	# Modo: es opcional porque las partidas guardadas antes de existir el modo
+	# con giro no lo tienen; esas se continúan en el modo clásico. Si está,
+	# tiene que ser true o false. (Por eso SAVE_VERSION sigue en 1: subirla
+	# descartaría las partidas antiguas.)
+	var raw_rotation: Variant = data.get("rotation", false)
+	if typeof(raw_rotation) != TYPE_BOOL:
+		return false
+
 	# La puntuación es lo último que se valida porque, si es válida, se aplica
 	# en el acto; así no queda nada a medias.
 	if not score.from_dict(data):
@@ -198,6 +241,7 @@ func from_dict(data: Dictionary) -> bool:
 
 	board.cells = new_cells
 	tray.assign(new_tray)
+	rotation_enabled = raw_rotation
 	is_over = false
 	board_changed.emit()
 	tray_changed.emit()
