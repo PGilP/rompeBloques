@@ -98,6 +98,17 @@ theme_override_font_sizes/font_size = 40
 text = "Girar piezas"
 script = ExtResource("7_switch")
 
+; Interruptor del modo fantasía (criaturas, hechizos y runas). Copia de
+; RotationSwitch; menu_controller.gd lee y guarda su posición en el perfil.
+[node name="FantasySwitch" type="CheckButton" parent="Center/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/h_separation = 20
+theme_override_font_sizes/font_size = 40
+text = "Modo fantasía"
+script = ExtResource("7_switch")
+
 [node name="StyleCaption" type="Label" parent="Center/Box"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 32

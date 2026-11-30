@@ -39,6 +39,10 @@ const BASE_MARGIN: int = 24
 ## continuar una partida guardada no se usa: manda el modo de la partida.
 var rotation_enabled: bool = false
 
+## Modo fantasía de la partida nueva (desde el otro interruptor del menú). Al
+## continuar no se usa: manda el modo de la partida guardada.
+var fantasy_enabled: bool = false
+
 ## true = al abrir la pantalla se restaura la partida guardada ("Continuar").
 ## false = partida nueva ("Jugar"). Lo fija main.gd antes de añadirla al árbol.
 var resume_saved: bool = false
@@ -53,8 +57,9 @@ var haptics: Haptics = Haptics.new()
 func _ready() -> void:
 	state = GameState.new()
 	state.rotation_enabled = rotation_enabled
-	# Cada modo tiene su récord; se usa el del modo de la partida.
-	state.score.best = SaveService.best_for(rotation_enabled)
+	state.fantasy_enabled = fantasy_enabled
+	# Cada combinación de modos tiene su récord; se usa el de la partida.
+	state.score.best = SaveService.best_for(rotation_enabled, fantasy_enabled)
 	# SaveService vigila la partida: la guarda tras cada colocación y la borra
 	# al terminar.
 	SaveService.attach(state)
@@ -99,14 +104,16 @@ func _ready() -> void:
 		# Partida restaurada en el modo en que se empezó, sea cual sea el
 		# interruptor del menú. Ya se sabe su modo: se pone el récord de ese
 		# modo (nunca por debajo de los puntos) y se avisa al marcador.
-		state.score.best = maxi(SaveService.best_for(state.rotation_enabled), state.score.score)
+		state.score.best = maxi(SaveService.best_for(state.rotation_enabled, state.fantasy_enabled), state.score.score)
 		state.score_changed.emit(state.score.score, state.score.best, state.score.streak)
 		tray_view.enabled = true
+		_sync_fantasy()
 	else:
 		# Si no se ha podido continuar, la partida nueva usa el modo y el
 		# récord elegidos en el menú.
 		state.rotation_enabled = rotation_enabled
-		state.score.best = SaveService.best_for(rotation_enabled)
+		state.fantasy_enabled = fantasy_enabled
+		state.score.best = SaveService.best_for(rotation_enabled, fantasy_enabled)
 		# Sin partida guardada (o dañada): se empieza una nueva.
 		start_new_game()
 
@@ -128,6 +135,14 @@ func start_new_game() -> void:
 	# anterior hubiera cambiado de estilo al vaciar el tablero).
 	StyleManager.apply_selected()
 	state.new_game()
+	_sync_fantasy()
+
+
+## Pasa a las vistas la capa de fantasía de la partida (o null si no es de
+## fantasía). Hace falta tras empezar o continuar una partida, porque la capa
+## se crea de nuevo en cada partida.
+func _sync_fantasy() -> void:
+	board_view.fantasy = state.fantasy
 
 
 ## Detiene la partida y muestra el menú de pausa.

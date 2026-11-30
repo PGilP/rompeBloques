@@ -1,9 +1,11 @@
-## Controlador del menú principal: nombre, récord, botón Jugar, interruptor
-## "Girar piezas" y selector del estilo con el que empiezan las partidas.
+## Controlador del menú principal: nombre, récord, botón Jugar, interruptores
+## "Girar piezas" y "Modo fantasía" y selector del estilo con el que empiezan
+## las partidas.
 ##
-## El interruptor elige el modo de las partidas nuevas (clásico o con giro).
-## Su posición se guarda en el perfil (SaveService.rotation_enabled) y el
-## récord mostrado es siempre el del modo marcado.
+## Los dos interruptores eligen el modo de las partidas nuevas y se combinan
+## libremente (clásico, con giro, fantasía y fantasía con giro). Su posición se
+## guarda en el perfil (SaveService.rotation_enabled y fantasy_enabled) y el
+## récord mostrado es siempre el de la combinación marcada.
 ##
 ## Solo muestra y avisa: no sabe cómo se arranca una partida. Cuando se pulsa
 ## "Jugar" o "Continuar" emite una señal y quien lo instanció (main.gd) cambia
@@ -38,10 +40,11 @@ const BREATH_PERIOD: float = 1.2
 @onready var continue_button: Button = %ContinueButton
 @onready var play_button: Button = %PlayButton
 @onready var rotation_switch: CheckButton = %RotationSwitch
+@onready var fantasy_switch: CheckButton = %FantasySwitch
 @onready var style_grid: GridContainer = %StyleGrid
 
-## Récord a mostrar (el del modo marcado en el interruptor). Lo fija main.gd
-## antes de añadir la pantalla al árbol, y cambia al mover el interruptor.
+## Récord a mostrar (el de la combinación marcada en los interruptores). Lo
+## fija main.gd antes de añadir la pantalla al árbol, y cambia al moverlos.
 var best: int = 0
 ## Si hay partida guardada. También lo fija main.gd antes de añadir la pantalla.
 var has_saved_game: bool = false
@@ -62,6 +65,8 @@ func _ready() -> void:
 	# lo cambia sin emitir "toggled", para no guardar el perfil al abrir.
 	rotation_switch.set_pressed_no_signal(SaveService.rotation_enabled)
 	rotation_switch.toggled.connect(_on_rotation_toggled)
+	fantasy_switch.set_pressed_no_signal(SaveService.fantasy_enabled)
+	fantasy_switch.toggled.connect(_on_fantasy_toggled)
 	# El botón "Continuar" está oculto salvo que haya una partida guardada.
 	# Un nodo oculto no ocupa sitio en el VBoxContainer, así que el resto del
 	# menú no deja ningún hueco.
@@ -143,12 +148,23 @@ func _on_style_chosen(style_id: String) -> void:
 
 
 ## Se ha movido el interruptor "Girar piezas": se guarda en el perfil y se
-## muestra el récord del modo elegido. No afecta a la partida guardada:
-## "Continuar" la reanuda en el modo en que se empezó.
+## muestra el récord de la combinación elegida. No afecta a la partida
+## guardada: "Continuar" la reanuda en el modo en que se empezó.
 func _on_rotation_toggled(enabled: bool) -> void:
 	SaveService.rotation_enabled = enabled
+	_mode_changed()
+
+
+## Se ha movido el interruptor "Modo fantasía" (igual que el de giro).
+func _on_fantasy_toggled(enabled: bool) -> void:
+	SaveService.fantasy_enabled = enabled
+	_mode_changed()
+
+
+## Guarda el perfil y muestra el récord de la combinación de modos marcada.
+func _mode_changed() -> void:
 	SaveService.save_profile()
-	best = SaveService.best_for(enabled)
+	best = SaveService.best_for(SaveService.rotation_enabled, SaveService.fantasy_enabled)
 	best_label.text = "Récord: %d" % best
 
 

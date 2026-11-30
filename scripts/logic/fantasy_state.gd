@@ -422,6 +422,24 @@ func _activate_rune(board: BoardModel, cell: Vector2i, by: String) -> Array:
 	return more
 
 
+## Probabilidad (1 entre N) de que una pieza nueva lleve una runa.
+const RUNE_ONE_IN: int = 6
+
+
+## Decide si una pieza nueva de la bandeja lleva runa. Devuelve {} si no, o
+## {"cell": celda de la pieza, "type": tipo}. Los tipos son igual de
+## probables, salvo Tiempo, que solo sale si hay algún Reloj en el tablero.
+func roll_rune(piece: PieceShape) -> Dictionary:
+	if not chance(RUNE_ONE_IN):
+		return {}
+	var types: Array[String] = [GOLD, CROSS, FIRE]
+	for cell in creatures:
+		if creatures[cell]["type"] == CLOCK:
+			types.append(TIME)
+			break
+	return {"cell": piece.cells[pick_index(piece.cells.size())], "type": types[pick_index(types.size())]}
+
+
 ## Apunta un paso para las animaciones.
 func _step(step: Dictionary) -> void:
 	if _turn.is_empty():
@@ -463,6 +481,8 @@ const CLOCK_LEVEL: int = 3
 const MAX_WITHOUT_CHEST: int = 3
 ## Uno de cada MIMIC_ONE_IN Cofres es un mímico (de media).
 const MIMIC_ONE_IN: int = 5
+## Colocaciones que dura la Escarcha después de la jugada en que se usa.
+const FROST_TURNS: int = 3
 ## Cuenta atrás con la que aparece un Reloj (y desde el nivel DOUBLE_SPAWN_LEVEL).
 const CLOCK_START: int = 5
 const CLOCK_START_LATE: int = 4
@@ -494,6 +514,11 @@ func allowed_creatures() -> Array[String]:
 ## aquí, así que no hace avanzar la rampa.
 func end_turn(board: BoardModel) -> void:
 	placements += 1
+	# Con Escarcha, las criaturas no hacen nada y no aparecen nuevas.
+	if frost_left > 0:
+		frost_left -= 1
+		_step({"type": "frozen", "left": frost_left})
+		return
 	_creatures_turn(board)
 	_spawn_turn(board)
 

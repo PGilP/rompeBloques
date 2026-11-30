@@ -166,6 +166,12 @@ func rotate_tray_piece(slot: int) -> bool:
 		return false
 	if tray[slot].is_empty():
 		return false
+	# Si la pieza lleva runa, la runa gira con ella: a su celda se le aplica el
+	# mismo giro que a las celdas de la pieza.
+	if fantasy != null and not fantasy.tray_runes[slot].is_empty():
+		var height: int = PieceCatalog.by_id(tray[slot]).size.y
+		var rune_cell: Array[Vector2i] = [fantasy.tray_runes[slot]["cell"]]
+		fantasy.tray_runes[slot]["cell"] = PieceCatalog.rotate_cells(rune_cell, height)[0]
 	tray[slot] = PieceCatalog.rotated_id(tray[slot])
 	tray_changed.emit()
 	turn_finished.emit()
@@ -193,6 +199,9 @@ func check_game_over() -> bool:
 		var piece := tray_piece(slot)
 		if piece != null and piece_fits(piece):
 			return false
+	# En fantasía, un hechizo usable en el hueco mágico es un salvavidas.
+	if spell_usable():
+		return false
 	is_over = true
 	game_over.emit(score.score, score.best, score.is_new_best())
 	return true
@@ -314,12 +323,82 @@ func _refill_tray() -> void:
 	for slot in TRAY_SIZE:
 		tray[slot] = batch[slot]
 		if fantasy != null:
-			fantasy.tray_runes[slot] = {}
+			fantasy.tray_runes[slot] = fantasy.roll_rune(PieceCatalog.by_id(tray[slot]))
+	# Hechizo al azar: a veces una tanda nueva trae uno al hueco mágico vacío.
+	if fantasy != null and fantasy.spell.is_empty() and fantasy.chance(SPELL_RANDOM_ONE_IN):
+		fantasy.spell = FantasyState.SPELL_TYPES[fantasy.pick_index(FantasyState.SPELL_TYPES.size())]
 	tray_changed.emit()
 	check_game_over()
 
 
 # --- Jugadas del modo fantasía -----------------------------------------------
+
+## Probabilidad (1 entre N) de que una tanda nueva traiga un hechizo al azar.
+const SPELL_RANDOM_ONE_IN: int = 10
+
+
+## Indica si el hueco mágico tiene un hechizo que se pueda usar ahora mismo.
+## Purificar solo sirve si hay alguna criatura en el tablero.
+func spell_usable() -> bool:
+	if fantasy == null or fantasy.spell.is_empty():
+		return false
+	return fantasy.spell != FantasyState.PURIFY or not fantasy.creatures.is_empty()
+
+
+## Indica si el hechizo del hueco mágico se puede soltar en esa celda.
+func can_use_spell(cell: Vector2i) -> bool:
+	if is_over or fantasy == null or fantasy.spell.is_empty() or not board.is_inside(cell.x, cell.y):
+		return false
+	if fantasy.spell == FantasyState.PURIFY:
+		return fantasy.has_creature(cell)
+	return true
+
+
+## Cambia la dirección del Rayo del hueco mágico (horizontal <-> vertical).
+## No es una colocación, pero se guarda la partida (turn_finished).
+func toggle_ray() -> bool:
+	if is_over or fantasy == null or fantasy.spell != FantasyState.RAY:
+		return false
+	fantasy.ray_vertical = not fantasy.ray_vertical
+	tray_changed.emit()
+	turn_finished.emit()
+	return true
+
+
+## Usa el hechizo del hueco mágico en una celda. Cuenta como una colocación:
+## tras su efecto se eliminan las líneas que hubiera completas y siguen el
+## turno de las criaturas y la aparición, como en cualquier jugada. Devuelve
+## false (sin cambiar nada) si no se puede usar ahí.
+func use_spell(cell: Vector2i) -> bool:
+	if not can_use_spell(cell):
+		return false
+	var spell_type: String = fantasy.spell
+	fantasy.spell = ""
+	fantasy.begin_turn()
+	fantasy._step({"type": "spell", "spell": spell_type, "cell": cell,
+		"vertical": fantasy.ray_vertical})
+	var entries: Array = []
+	match spell_type:
+		FantasyState.BOMB:
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					var target := cell + Vector2i(dx, dy)
+					if board.is_inside(target.x, target.y):
+						entries.append({"cell": target, "by": FantasyState.BY_EFFECT})
+		FantasyState.RAY:
+			for i in BoardModel.SIZE:
+				var target := Vector2i(cell.x, i) if fantasy.ray_vertical else Vector2i(i, cell.y)
+				entries.append({"cell": target, "by": FantasyState.BY_EFFECT})
+		FantasyState.FROST:
+			# Congela ya en esta jugada y en las FROST_TURNS siguientes. Usarla con
+			# otra Escarcha activa vuelve a empezar la cuenta (no se suman).
+			fantasy.frost_left = FantasyState.FROST_TURNS + 1
+		FantasyState.PURIFY:
+			# La criatura desaparece y su celda queda como un bloque neutro normal.
+			fantasy.creatures.erase(cell)
+	fantasy.resolve(board, entries)
+	_finish_fantasy_turn(0, true)
+	return true
 
 ## Coloca una pieza en una partida de fantasía. Ya se ha comprobado que cabe.
 ## La runa de la pieza (si lleva) se queda en su celda del tablero.

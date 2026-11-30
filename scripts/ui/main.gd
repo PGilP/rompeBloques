@@ -36,8 +36,8 @@ func _ready() -> void:
 
 func show_menu() -> void:
 	var menu: MenuController = MenuScene.instantiate()
-	# Récord del modo marcado en el interruptor "Girar piezas".
-	menu.best = SaveService.best_for(SaveService.rotation_enabled)
+	# Récord de la combinación marcada en los interruptores del menú.
+	menu.best = SaveService.best_for(SaveService.rotation_enabled, SaveService.fantasy_enabled)
 	# La entrada completa (el logo que cae) solo al abrir la app; al volver de
 	# una partida el menú aparece con un fundido breve.
 	menu.intro = not _intro_played
@@ -53,9 +53,10 @@ func show_menu() -> void:
 ## nueva y descarta la guardada ("Jugar").
 func show_game(resume: bool = false) -> void:
 	var game: GameController = GameScene.instantiate()
-	# Una partida nueva se juega en el modo del interruptor. Al continuar, la
-	# partida guardada trae su propio modo y este valor no se usa.
+	# Una partida nueva se juega en los modos de los interruptores. Al
+	# continuar, la partida guardada trae sus propios modos y no se usan.
 	game.rotation_enabled = SaveService.rotation_enabled
+	game.fantasy_enabled = SaveService.fantasy_enabled
 	game.resume_saved = resume
 	game.menu_requested.connect(_on_menu_requested)
 	_switch_to(game)

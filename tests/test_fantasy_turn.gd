@@ -172,6 +172,8 @@ func _game(tray: Array) -> GameState:
 	state.fantasy_seed = 11
 	state.new_game()
 	state.tray.assign(tray)
+	state.fantasy.tray_runes.assign([{}, {}, {}])   # sin runas al azar de la tanda inicial
+	state.fantasy.spell = ""
 	return state
 
 

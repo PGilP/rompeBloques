@@ -26,12 +26,22 @@ var board: BoardModel:
 		board = value
 		queue_redraw()
 
+## Capa del modo fantasía (criaturas, piedra y runas), o null si la partida no
+## es de fantasía. La asigna el controlador de la partida.
+var fantasy: FantasyState:
+	set(value):
+		fantasy = value
+		queue_redraw()
+
 ## Sombra de previsualización: celdas que ocuparía la pieza arrastrada,
 ## su familia de color y las filas/columnas que completaría.
 var preview_cells: Array[Vector2i] = []
 var preview_family: int = 0
 var preview_rows: Array[int] = []
 var preview_cols: Array[int] = []
+
+## Zona a la que afectaría el hechizo que se arrastra (modo fantasía).
+var spell_preview_cells: Array[Vector2i] = []
 
 
 func _ready() -> void:
@@ -74,10 +84,18 @@ func _draw() -> void:
 	for y in GRID_SIZE:
 		for x in GRID_SIZE:
 			var family: int = board.get_cell(x, y) if board != null else BoardModel.EMPTY
+			var cell := Vector2i(x, y)
 			if family == BoardModel.EMPTY:
 				BlockPainter.draw_empty_cell(self, cell_rect(x, y), style)
+			elif fantasy != null and fantasy.has_creature(cell):
+				FantasyPainter.draw_creature(self, cell_rect(x, y), fantasy.creatures[cell], style)
+			elif fantasy != null and fantasy.stones.has(cell):
+				FantasyPainter.draw_stone(self, cell_rect(x, y), fantasy.stones[cell], style)
 			else:
 				BlockPainter.draw_family_block(self, cell_rect(x, y), family, style)
+			# Las runas van encima del bloque (normal o de piedra).
+			if fantasy != null and fantasy.runes.has(cell) and family != BoardModel.EMPTY:
+				FantasyPainter.draw_rune(self, cell_rect(x, y), fantasy.runes[cell], style)
 
 	# Sombra de la pieza que se está arrastrando.
 	for cell in preview_cells:
@@ -93,6 +111,9 @@ func _draw() -> void:
 		for y in GRID_SIZE:
 			if not y in preview_rows:   # el cruce no se pinta dos veces
 				draw_rect(cell_rect(x, y), veil)
+	# El mismo velo sobre la zona del hechizo que se arrastra.
+	for cell in spell_preview_cells:
+		draw_rect(cell_rect(cell.x, cell.y), veil)
 
 
 ## Muestra la sombra de "piece" con su esquina en "origin" y resalta las
@@ -107,11 +128,18 @@ func set_preview(piece: PieceShape, origin: Vector2i, rows: Array[int], cols: Ar
 	queue_redraw()
 
 
-## Quita la sombra y el resaltado.
+## Resalta las celdas a las que afectaría el hechizo que se arrastra.
+func set_spell_preview(cells: Array[Vector2i]) -> void:
+	spell_preview_cells = cells
+	queue_redraw()
+
+
+## Quita la sombra y el resaltado (también el de los hechizos).
 func clear_preview() -> void:
 	preview_cells.clear()
 	preview_rows = []
 	preview_cols = []
+	spell_preview_cells = []
 	queue_redraw()
 
 

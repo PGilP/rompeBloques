@@ -131,3 +131,31 @@ func test_pintores_dibujan_sin_errores() -> void:
 	await tree.process_frame
 	assert_eq(drawn[0], 5, "se dibujaron los 5 estilos")
 	canvas.free()
+
+
+func test_dibujos_de_fantasia_sin_errores() -> void:
+	# Criaturas, piedra, hechizos y runas en cada estilo, sobre un nodo real.
+	var canvas := Control.new()
+	canvas.size = Vector2(200, 200)
+	tree.root.add_child(canvas)
+	var drawn: Array[int] = [0]
+	canvas.draw.connect(func() -> void:
+		var rect := Rect2(10, 10, 60, 60)
+		for style in StyleManager.all_styles():
+			for type in FantasyState.CREATURE_TYPES:
+				for hits in 2:
+					FantasyPainter.draw_creature(canvas, rect, {"type": type, "hits": hits, "count": 3, "mimic": hits == 1}, style)
+			FantasyPainter.draw_stone(canvas, rect, 0, style)
+			FantasyPainter.draw_stone(canvas, rect, 1, style)
+			for spell in FantasyState.SPELL_TYPES:
+				FantasyPainter.draw_spell(canvas, rect, spell, false, style)
+				FantasyPainter.draw_spell(canvas, rect, spell, true, style)
+			for rune in FantasyState.RUNE_TYPES:
+				FantasyPainter.draw_rune(canvas, rect, rune, style)
+			BlockPainter.draw_family_block(canvas, rect, PieceCatalog.Family.NEUTRAL, style)
+			drawn[0] += 1)
+	canvas.queue_redraw()
+	await tree.process_frame
+	await tree.process_frame
+	assert_eq(drawn[0], 5, "se dibujó todo en los 5 estilos")
+	canvas.free()

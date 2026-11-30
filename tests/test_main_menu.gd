@@ -239,6 +239,54 @@ func test_jugar_con_el_interruptor_apagado_empieza_en_clasico() -> void:
 	_close()
 
 
+# --- Interruptor "Modo fantasía" (change 11) ------------------------------------
+
+func test_el_interruptor_de_fantasia_arranca_como_en_el_perfil() -> void:
+	StyleManager.reset()
+	SaveService.fantasy_enabled = true
+	SaveService.save_profile()
+	await _open()
+	assert_true(_menu().fantasy_switch.visible)
+	assert_true(_menu().fantasy_switch.button_pressed)
+	_close()
+
+
+func test_los_cuatro_records_segun_los_interruptores() -> void:
+	StyleManager.reset()
+	SaveService.bests = {"classic": 100, "rotation": 200, "fantasy": 300, "fantasy_rotation": 400}
+	SaveService.save_profile()
+	await _open()
+	assert_eq(_menu().best_label.text, "Récord: 100", "clásico")
+	_menu().fantasy_switch.button_pressed = true
+	assert_eq(_menu().best_label.text, "Récord: 300", "fantasía")
+	_menu().rotation_switch.button_pressed = true
+	assert_eq(_menu().best_label.text, "Récord: 400", "fantasía con giro")
+	_menu().fantasy_switch.button_pressed = false
+	assert_eq(_menu().best_label.text, "Récord: 200", "con giro")
+	assert_false(SaveService.read_json(SaveService.profile_path())["fantasy_enabled"], "guardado en el perfil")
+	_close()
+
+
+func test_jugar_con_fantasia_abre_una_partida_de_fantasia() -> void:
+	await _open()
+	_menu().fantasy_switch.button_pressed = true
+	_menu().play_button.pressed.emit()
+	await tree.process_frame
+	await tree.process_frame
+	assert_true(_game().state.fantasy_enabled)
+	assert_true(_game().state.fantasy != null, "con capa de fantasía")
+	_close()
+
+
+func test_jugar_sin_fantasia_no_tiene_capa() -> void:
+	await _open()
+	_menu().play_button.pressed.emit()
+	await tree.process_frame
+	await tree.process_frame
+	assert_eq(_game().state.fantasy, null)
+	_close()
+
+
 func test_el_interruptor_sigue_al_estilo() -> void:
 	await _open()
 	StyleManager.rotation.unlock("pixel")

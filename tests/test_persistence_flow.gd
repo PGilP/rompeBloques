@@ -346,3 +346,42 @@ func _save_profile(best: int, best_rotation: int, rotation_enabled: bool) -> voi
 	SaveService.bests["rotation"] = best_rotation
 	SaveService.rotation_enabled = rotation_enabled
 	SaveService.save_profile()
+
+
+# --- Modo fantasía (change 11) ----------------------------------------------------
+
+func test_continuar_una_partida_de_fantasia_con_el_interruptor_apagado() -> void:
+	StyleManager.reset()
+	SaveService.fantasy_enabled = true
+	SaveService.save_profile()
+	await _play()
+	assert_true(_game().state.fantasy_enabled)
+	_game().state.fantasy.add_creature(_game().state.board, Vector2i(6, 6), FantasyState.GOLEM)
+	_game().pause_button.pressed.emit()
+	_game().exit_button.pressed.emit()
+	await tree.process_frame
+	SaveService.fantasy_enabled = false   # el jugador apaga el interruptor
+	_menu().continue_button.pressed.emit()
+	await tree.process_frame
+	await tree.process_frame
+	assert_true(_game().state.fantasy_enabled, "sigue siendo de fantasía")
+	assert_true(_game().state.fantasy.has_creature(Vector2i(6, 6)), "con su Golem")
+	_close()
+
+
+func test_partida_de_fantasia_con_giro_solo_actualiza_su_record() -> void:
+	StyleManager.reset()
+	SaveService.bests = {"classic": 2000, "rotation": 500, "fantasy": 3000, "fantasy_rotation": 1000}
+	SaveService.rotation_enabled = true
+	SaveService.fantasy_enabled = true
+	SaveService.save_profile()
+	await _play()
+	assert_eq(_game().hud_view.best_value.text, "1000", "el marcador muestra el récord de fantasía con giro")
+	var state: GameState = _game().state
+	state.fantasy.spell = ""
+	state.fantasy.turns_to_spawn = 100
+	state.score.score = 1499
+	_end_game()   # +1 punto: 1500
+	assert_true(_game().game_over_layer.visible)
+	assert_eq(SaveService.bests, {"classic": 2000, "rotation": 500, "fantasy": 3000, "fantasy_rotation": 1500})
+	_close()

@@ -110,10 +110,11 @@ func test_tocar_sin_mover_no_levanta_la_pieza() -> void:
 		_state().rotation_enabled = rotation
 		var mode: String = "con giro" if rotation else "clásico"
 		var slot_center := _slot_center(0)
+		var children_before: int = _tray_view().get_child_count()
 		await _touch(0, slot_center, true)
 		assert_false(_tray_view().is_dragging(), mode + ": al pulsar no se levanta")
 		assert_true(_slot_view(0).visible, mode + ": la pieza sigue en su hueco")
-		assert_eq(_tray_view().get_child_count(), GameState.TRAY_SIZE, mode + ": no hay copia arrastrada")
+		assert_eq(_tray_view().get_child_count(), children_before, mode + ": no hay copia arrastrada")
 		# Un movimiento pequeño (menos de TAP_MAX_DISTANCE) tampoco la levanta.
 		var small: float = TrayView.TAP_MAX_DISTANCE * _board_view().cell_size() * 0.5
 		await _drag(0, slot_center + Vector2(small, 0))
@@ -383,7 +384,133 @@ func test_sin_lineas_no_hay_texto() -> void:
 	_close()
 
 
+# --- Modo fantasía (change 11) ------------------------------------------------
+
+func test_el_tablero_dibuja_criaturas_piedra_y_runas() -> void:
+	await _open_fantasy(["dot", "dot", "dot"])
+	assert_eq(_board_view().fantasy, _state().fantasy, "el tablero tiene la capa de la partida")
+	var fantasy := _state().fantasy
+	var board := _board()
+	fantasy.add_creature(board, Vector2i(0, 0), FantasyState.GOLEM)
+	fantasy.creatures[Vector2i(0, 0)]["hits"] = 1
+	fantasy.add_creature(board, Vector2i(1, 0), FantasyState.SLIME)
+	fantasy.add_creature(board, Vector2i(2, 0), FantasyState.CLOCK, 4)
+	fantasy.add_creature(board, Vector2i(3, 0), FantasyState.CHEST, 0, true)
+	fantasy.add_stone(board, Vector2i(4, 0))
+	board.set_cell(5, 0, PieceCatalog.Family.T)
+	fantasy.runes[Vector2i(5, 0)] = FantasyState.FIRE
+	board.set_cell(6, 0, PieceCatalog.Family.NEUTRAL)   # bloque purificado
+	for style in StyleManager.all_styles():
+		StyleManager.set_current_by_id(style.id)
+		_state().board_changed.emit()
+		await tree.process_frame
+	# Si algo fallara al dibujar, el ejecutor lo contaría como error.
+	_close()
+
+
+func test_partida_sin_fantasia_tablero_sin_capa() -> void:
+	await _open(["dot", "dot", "dot"])
+	assert_eq(_board_view().fantasy, null)
+	assert_false(_tray_view().has_spell_slot(), "sin hueco mágico")
+	_close()
+
+
+func test_arrastrar_la_bomba_resalta_y_se_aplica() -> void:
+	await _open_fantasy(["dot", "dot", "dot"])
+	_state().fantasy.spell = FantasyState.BOMB
+	_state().fantasy.turns_to_spawn = 100
+	for y in range(3, 6):
+		for x in range(3, 6):
+			_board().set_cell(x, y, PieceCatalog.Family.LINE)
+	_state().tray_changed.emit()
+	await tree.process_frame
+	var finger := _finger_for(PieceCatalog.by_id("dot"), Vector2i(4, 4))
+	await _touch(0, _spell_slot_center(), true)
+	await _drag(0, finger)
+	assert_true(_tray_view().is_dragging(), "el hechizo se arrastra")
+	assert_eq(_board_view().spell_preview_cells.size(), 9, "se resalta el 3x3")
+	await _touch(0, finger, false)
+	assert_eq(_board().filled_count(), 0, "la Bomba vació el 3x3")
+	assert_eq(_state().fantasy.spell, "", "el hueco mágico queda vacío")
+	_close()
+
+
+func test_soltar_un_hechizo_fuera_vuelve_al_hueco() -> void:
+	await _open_fantasy(["dot", "dot", "dot"])
+	_state().fantasy.spell = FantasyState.BOMB
+	_state().tray_changed.emit()
+	await tree.process_frame
+	await _touch(0, _spell_slot_center(), true)
+	await _drag(0, Vector2(10, 10))
+	await _touch(0, Vector2(10, 10), false)
+	assert_eq(_state().fantasy.spell, FantasyState.BOMB, "sigue en el hueco")
+	assert_eq(_state().fantasy.placements, 0, "no se ha usado")
+	await tree.create_timer(TrayView.RETURN_TIME + 0.1).timeout
+	assert_true(_tray_view()._spell_view.visible, "vuelve a verse en el hueco")
+	_close()
+
+
+func test_tocar_el_rayo_cambia_su_direccion() -> void:
+	await _open_fantasy(["dot", "dot", "dot"])
+	_state().fantasy.spell = FantasyState.RAY
+	_state().tray_changed.emit()
+	await tree.process_frame
+	await _touch(0, _spell_slot_center(), true)
+	await _touch(0, _spell_slot_center(), false)
+	assert_true(_state().fantasy.ray_vertical, "ahora vertical")
+	assert_eq(_state().fantasy.spell, FantasyState.RAY, "sin usarlo")
+	assert_true(_tray_view()._spell_view.vertical, "la vista lo muestra")
+	_close()
+
+
+func test_segundo_dedo_no_mueve_el_hechizo() -> void:
+	await _open_fantasy(["dot", "dot", "dot"])
+	_state().fantasy.spell = FantasyState.BOMB
+	_state().tray_changed.emit()
+	await tree.process_frame
+	await _touch(0, _slot_center(0), true)
+	await _drag(0, _slot_center(0) + Vector2(0, -100))
+	await _touch(1, _spell_slot_center(), true)
+	await _drag(1, Vector2(200, 300))
+	assert_true(_tray_view()._spell_view.visible, "el hechizo sigue en su hueco")
+	await _touch(1, Vector2(200, 300), false)
+	await _touch(0, Vector2(10, 10), false)
+	assert_eq(_state().fantasy.spell, FantasyState.BOMB)
+	_close()
+
+
+func test_purificar_atenuado_sin_criaturas() -> void:
+	await _open_fantasy(["dot", "dot", "dot"])
+	_state().fantasy.spell = FantasyState.PURIFY
+	_state().tray_changed.emit()
+	await tree.process_frame
+	assert_true(_tray_view().is_dimmed(TrayView.SPELL_SLOT), "sin criaturas, atenuado")
+	_state().fantasy.add_creature(_board(), Vector2i(2, 2), FantasyState.GOLEM)
+	_state().tray_changed.emit()
+	await tree.process_frame
+	assert_false(_tray_view().is_dimmed(TrayView.SPELL_SLOT), "con una criatura, no")
+	_close()
+
+
 # --- Ayudas -------------------------------------------------------------
+
+## Abre la pantalla de juego con una partida de fantasía nueva (semilla fija)
+## y una bandeja concreta, sin runas ni hechizos al azar.
+func _open_fantasy(tray: Array) -> void:
+	await _open(tray)
+	_state().fantasy_enabled = true
+	_state().fantasy_seed = 3
+	_main.start_new_game()
+	_state().tray.assign(tray)
+	_state().fantasy.tray_runes.assign([{}, {}, {}])
+	_state().fantasy.spell = ""
+	_state().tray_changed.emit()
+	await tree.process_frame
+
+
+func _spell_slot_center() -> Vector2:
+	return _tray_view().global_position + _tray_view().slot_rect(TrayView.SPELL_SLOT).get_center()
+
 
 func _effects() -> EffectsLayer:
 	return _main.get_node("EffectsLayer")
