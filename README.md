@@ -22,7 +22,7 @@ La primera vez Godot crea la carpeta `.godot/`, una caché que se regenera sola 
 ## Ejecutar el juego
 
 - **F5** (o el botón ▶ arriba a la derecha) ejecuta la escena principal, `scenes/main.tscn`, que abre el menú principal.
-- **F6** ejecuta solo la escena que tengas abierta, útil para probar piezas sueltas. Por ejemplo, `scenes/debug/style_gallery.tscn` es un muestrario con los 5 estilos y las 7 familias de piezas.
+- **F6** ejecuta solo la escena que tengas abierta, útil para probar piezas sueltas. Por ejemplo, `scenes/debug/style_gallery.tscn` es un muestrario con los 5 estilos, las 7 familias de piezas y todo lo del modo fantasía.
 - En el PC el ratón funciona como un dedo: hacer clic y arrastrar equivale a tocar y deslizar.
 - La ventana se puede redimensionar para ver cómo queda en móviles más alargados o más anchos.
 
@@ -105,7 +105,7 @@ C:\Godot\Godot_v4.7.2-stable_win64_console.exe --headless --path . --export-debu
 project.godot        Configuración del proyecto (pantalla vertical, escalado, renderizador...)
 scenes/              Escenas (.tscn): árboles de nodos que forman cada pantalla
   effects/           Efectos reutilizables (celda eliminada, texto flotante)
-  debug/             Escenas solo para desarrollo (style_gallery.tscn: muestrario de estilos)
+  debug/             Escenas solo para desarrollo (style_gallery.tscn: muestrario de estilos, con todo lo del modo fantasía)
   main.tscn          Contenedor: al arrancar carga lo guardado, muestra el menú y cambia entre menú y partida
   menu.tscn          Menú principal: logo de bloques, lluvia de bloques de fondo, récord, botones Continuar (solo con partida guardada) y Jugar, y selector de estilo
   game.tscn          Pantalla de juego: marcador (HudArea), tablero (BoardArea), bandeja (TrayArea), pausa y fin de partida
@@ -113,6 +113,7 @@ styles/              Un recurso .tres por estilo artístico (colores editables d
 scripts/style/       Estilos: ArtStyle (datos), BlockPainter (dibujo por estilo) y StyleManager (autoload)
   art_style.gd       Recurso con los colores y el tipo de pintor de un estilo
   block_painter.gd   Dibuja fondo, tablero, celdas y bloques según el estilo
+  fantasy_painter.gd Dibuja criaturas, piedra, hechizos y runas del modo fantasía, a la manera de cada estilo
   style_manager.gd   Autoload: estilo actual, estilo elegido en el menú, desbloqueos y cambio al azar
 scripts/save/        Guardado en disco
   save_service.gd    Autoload SaveService: lee y escribe profile.json y current_game.json, y autoguarda la partida
@@ -123,11 +124,12 @@ scripts/logic/       Reglas del juego, sin nodos ni gráficos (se prueban con lo
   piece_generator.gd Elige piezas al azar con pesos según lo lleno que está el tablero
   score_model.gd     Puntos, racha (combo) y récord (también to_dict/from_dict para guardar)
   game_state.gd      La partida: tablero + bandeja + puntos + fin de partida, avisa con señales
+  fantasy_state.gd   Capa del modo fantasía: criaturas, piedra, runas, hueco mágico, rampa y cómo se resuelve cada jugada
   style_rotation.gd  Elige el siguiente estilo al azar (sin repetir) y lleva los desbloqueos
 scripts/ui/          Scripts de los nodos que dibujan y reciben toques
   main.gd            Contenedor: instancia y cambia entre el menú y la partida
   safe_area.gd      Calcula los márgenes de la zona segura (notch) a partir de la pantalla
-  menu_controller.gd Menú principal: récord, Continuar, Jugar, interruptor "Girar piezas", selector de estilo y animaciones (entrada, botón que respira)
+  menu_controller.gd Menú principal: récord, Continuar, Jugar, interruptores "Girar piezas" y "Modo fantasía", selector de estilo y animaciones (entrada, botón que respira)
   menu_logo.gd       Logo del menú: una letra dentro de cada bloque, en el estilo seleccionado
   block_rain.gd      Fondo animado del menú: dibuja los bloques que caen
   rain_field.gd      Posiciones y movimiento de los bloques que caen (sin dibujar; se prueba con tests)
@@ -135,9 +137,12 @@ scripts/ui/          Scripts de los nodos que dibujan y reciben toques
   game_controller.gd Conecta GameState con las vistas, la pausa y el cambio de estilo (va en el nodo raíz de game.tscn)
   hud_view.gd        Marcador: récord, puntuación y racha
   board_view.gd      Dibuja la cuadrícula y las celdas ocupadas
-  tray_view.gd       Bandeja de 3 piezas, arrastrar/soltar y tocar para girar (modo con giro)
+  tray_view.gd       Bandeja de 3 piezas (y hueco mágico en fantasía), arrastrar/soltar y tocar para girar
   piece_view.gd      Dibuja una pieza
-  effects_layer.gd   Lanza las animaciones al colocar (celdas que desaparecen, textos)
+  spell_view.gd      Dibuja un hechizo (en el hueco mágico o mientras se arrastra)
+  effects_layer.gd   Lanza las animaciones al colocar (celdas que desaparecen, textos; en fantasía, por oleadas)
+  pulse_ring.gd      Anillo que destella sobre una celda (runas, hechizos, apariciones)
+  first_time_layer.gd Tarjetas de la primera vez del modo fantasía
   cleared_cell.gd    Celda que se encoge y suelta partículas al eliminarse
   floating_text.gd   Texto que sube y se desvanece (puntos, combo, tablero limpio)
   style_background.gd Fondo de pantalla que se pinta con el estilo actual
@@ -167,6 +172,7 @@ openspec/            Especificaciones y changes
   - `TransitionLayer`: capa donde se desvanece la foto al cambiar de estilo.
   - `EffectsLayer`: animaciones y textos flotantes.
   - `GameOverLayer` y `PauseLayer`: pantallas de fin de partida y de pausa (la de pausa funciona aunque el juego esté parado).
+  - `FirstTimeLayer`: tarjetas de la primera vez del modo fantasía (su contenido lo crea `first_time_layer.gd`).
 
 La resolución de diseño es 720x1280 y Godot la escala a la pantalla real. En pantallas más alargadas, el espacio extra va al `BoardArea` y el tablero se queda centrado.
 
@@ -193,14 +199,28 @@ La resolución de diseño es 720x1280 y Godot la escala a la pantalla real. En p
 - Girar una pieza es cambiarla por otra del catálogo: la T hacia abajo pasa a ser la T hacia la izquierda, la línea vertical pasa a ser la horizontal… `PieceCatalog` calcula al arrancar qué pieza sale al girar cada una (`rotated_id`), así que el guardado, los colores y el generador de piezas funcionan igual en los dos modos.
 - **Cada modo tiene su récord.** El menú muestra el del modo marcado, y el marcador y el fin de partida el de la partida en curso.
 
+### Modo fantasía
+
+- En el menú, el interruptor **"Modo fantasía"** (debajo de "Girar piezas") activa un modo de reto con criaturas, hechizos y runas. Se combina libremente con el giro: hay **4 récords**, uno por combinación (clásico, giro, fantasía y fantasía con giro).
+- **Criaturas**: aparecen de golpe en una celda vacía al azar y ocupan su celda (cuentan para completar líneas, y completar su línea las golpea).
+  - **Golem**: aguanta 2 golpes (+50 al agrietarlo, +150 al romperlo).
+  - **Limo**: cada mancha crece una celda vecina cada 3 jugadas (+20 por celda).
+  - **Reloj maldito**: cuenta atrás de 5 (4 desde el nivel 5); si llega a 0, las celdas ocupadas de su fila se vuelven **piedra** (2 golpes, +10 por golpe). Vencerlo da +100 y +20 por turno que le quedaba.
+  - **Cofre**: al abrirlo da +50 y un hechizo. Uno de cada 5 es un **mímico** (lleva unos dientecillos en el dibujo): al abrirlo te quita una pieza de la bandeja.
+- **Rampa**: el nivel sube cada 15 jugadas y sale una criatura cada 6, 5, 4 y 3 jugadas. Primero solo Golem y Cofre, luego el Limo y desde el nivel 3 el Reloj. Al menos 1 de cada 4 criaturas es un Cofre, y desde el nivel 5 a veces salen dos. Todos los números son constantes en `scripts/logic/fantasy_state.gd`, para ajustar la dificultad.
+- **Hechizos**: se guardan en el **hueco mágico** (el 4.º hueco de la bandeja, con sitio para uno) y se usan arrastrándolos al tablero. Mientras se arrastran, el tablero resalta su zona. **Bomba** (3x3), **Rayo** (una fila o columna; tócalo para cambiar la dirección), **Escarcha** (congela las criaturas: no crecen, no cuentan atrás ni aparecen nuevas) y **Purificar** (convierte una criatura en un bloque gris normal). Se consiguen abriendo Cofres y, en 1 de cada 10 tandas, al azar. Si ganas uno con el hueco ocupado, se convierte en +100. Con un hechizo usable no se pierde la partida.
+- **Runas**: 1 de cada 6 piezas lleva una. Giran con su pieza y se activan cuando se elimina su celda: **Oro** (puntos de líneas x2), **Cruz** (también la línea perpendicular), **Fuego** (las 4 vecinas) y **Tiempo** (+2 a los Relojes). Pueden provocar **reacciones en cadena**, que se animan por oleadas.
+- **La primera vez** que aparece cada criatura, hechizo o runa sale una tarjeta que explica qué hace. Se cierra con un toque.
+- **Cómo está hecho**: toda la fantasía vive en una capa aparte (`FantasyState`) que `GameState` solo crea en las partidas de fantasía, así los otros modos no cambian. Las criaturas y la piedra tienen en el tablero el color neutro (`PieceCatalog.Family.NEUTRAL`), así `BoardModel` las ve como celdas ocupadas sin saber de fantasía. Cada jugada se resuelve en un orden fijo con una cola de eliminaciones (cada celda se golpea una sola vez por jugada) y deja una lista de pasos que `EffectsLayer` anima. El azar tiene su propia semilla, que se guarda con la partida.
+
 ### Guardado (persistence)
 
 - **SaveService** es el segundo *autoload* (va después de StyleManager en `[autoload]`). Guarda dos archivos JSON en `user://`, la carpeta de datos privada de la app (la única donde se puede escribir en el móvil):
-  - `profile.json`: récord del modo clásico (`best`), récord del modo con giro (`best_rotation`), posición del interruptor "Girar piezas" (`rotation_enabled`), estilos desbloqueados y estilo inicial elegido. Se escribe cada vez que cambia alguno. `best_rotation` y `rotation_enabled` son opcionales: un perfil guardado antes del modo con giro se lee con su récord como el del clásico, 0 en el modo con giro y el interruptor apagado.
-  - `current_game.json`: la partida a medias (modo `rotation`, tablero, bandeja con la orientación actual de cada pieza, puntos, racha y estilo). Se escribe tras cada colocación, tras cada giro, al salir al menú y cuando la app pasa a segundo plano o se cierra (`NOTIFICATION_APPLICATION_PAUSED` en Android, `NOTIFICATION_WM_CLOSE_REQUEST` al cerrar la ventana en el PC). Se borra al terminar la partida y al pulsar "Jugar".
+  - `profile.json`: los 4 récords (`bests`, con las claves `classic`, `rotation`, `fantasy` y `fantasy_rotation`), los interruptores "Girar piezas" (`rotation_enabled`) y "Modo fantasía" (`fantasy_enabled`), las tarjetas de fantasía ya vistas (`fantasy_seen`), los estilos desbloqueados y el estilo inicial elegido. Se escribe cada vez que cambia alguno. Los perfiles antiguos, con `best` y `best_rotation` sueltos, se convierten al leerlos (fantasía a 0); los demás campos son opcionales.
+  - `current_game.json`: la partida a medias (modo `rotation`, tablero, bandeja con la orientación actual de cada pieza, puntos, racha y estilo). En las partidas de fantasía lleva además un objeto `"fantasy"` con criaturas, piedra, runas, hueco mágico, avance de la rampa y el estado del azar (la semilla va como texto para no perder precisión en JSON). Se escribe tras cada colocación, tras cada giro, al salir al menú y cuando la app pasa a segundo plano o se cierra (`NOTIFICATION_APPLICATION_PAUSED` en Android, `NOTIFICATION_WM_CLOSE_REQUEST` al cerrar la ventana en el PC). Se borra al terminar la partida y al pulsar "Jugar".
 - Para no dejar un archivo a medias si la app muere mientras escribe, primero se escribe en `<archivo>.tmp` y luego se renombra.
-- El menú muestra **Continuar** solo si hay una partida guardada válida; "Jugar" empieza una nueva y descarta la guardada. "Continuar" reanuda la partida en el modo en que se empezó, aunque el interruptor esté en el otro. Una partida guardada sin `rotation` (anterior al modo con giro) se continúa en el modo clásico.
-- Si un archivo está dañado, la app arranca igualmente: sin `current_game.json` válido no hay "Continuar"; sin `profile.json` válido los dos récords son 0, el interruptor de giro está apagado y solo Neón está desbloqueado. Cada archivo falla por separado.
+- El menú muestra **Continuar** solo si hay una partida guardada válida; "Jugar" empieza una nueva y descarta la guardada. "Continuar" reanuda la partida en los modos en que se empezó, aunque los interruptores digan otra cosa. Una partida guardada sin `rotation` se continúa en el modo clásico, y una sin `"fantasy"`, sin fantasía.
+- Si un archivo está dañado, la app arranca igualmente: sin `current_game.json` válido no hay "Continuar"; sin `profile.json` válido los 4 récords son 0, los dos interruptores están apagados, no hay tarjetas vistas y solo Neón está desbloqueado. Cada archivo falla por separado.
 - **Dónde están los archivos**: en Windows, `%APPDATA%\Godotpp_userdata\RompeBloques\` (también desde el editor: Proyecto > Abrir carpeta de datos del proyecto). En la versión web Godot los guarda en el almacenamiento del navegador (IndexedDB).
 - **Empezar de cero**: cierra el juego y borra `profile.json` y `current_game.json` de esa carpeta (o la carpeta entera). Al abrirlo otra vez tendrás récord 0 y solo Neón.
 - Los tests nunca tocan esos archivos: `tests/run_tests.gd` apunta SaveService a `user://_tests/` (una carpeta aparte que vacía antes de cada test y borra al terminar).

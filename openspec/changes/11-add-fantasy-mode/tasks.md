@@ -60,7 +60,7 @@ Comando para ejecutar todos los tests headless (se usa en muchas tareas):
 
 ## 10. Cierre
 
-- [ ] 10.1 Actualizar `README.md` (modo fantasía: criaturas, hechizos, runas, hueco mágico y tarjetas; récords en `bests`, `fantasy_enabled` y `fantasy_seen` en `profile.json`; objeto `"fantasy"` en `current_game.json`). Ejecutar todos los tests headless y verificar que pasan
+- [x] 10.1 Actualizar `README.md` (modo fantasía: criaturas, hechizos, runas, hueco mágico y tarjetas; récords en `bests`, `fantasy_enabled` y `fantasy_seen` en `profile.json`; objeto `"fantasy"` en `current_game.json`). Ejecutar todos los tests headless y verificar que pasan
 - [ ] 10.2 Exportar la APK de depuración, instalarla en el móvil sin desinstalar (comprobar que los récords 46343 y 41393 se conservan) y jugar varias partidas de fantasía con el dedo. Ajustar las constantes de la rampa y las frecuencias si resulta imposible o demasiado fácil
 
 ## Workflow follow-up
