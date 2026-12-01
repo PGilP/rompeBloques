@@ -8,6 +8,14 @@ extends "res://tests/base_test_case.gd"
 const GAME_SCENE: String = "res://scenes/game.tscn"
 
 
+## Ahorro de batería (change 16): la pantalla solo se redibuja cuando algo
+## cambia. En headless no se pinta nada, así que se comprueba la opción; el
+## ahorro en sí se mide en una ventana real (ver README, "Consumo de batería").
+func test_redibuja_solo_cuando_algo_cambia() -> void:
+	assert_true(ProjectSettings.get_setting("application/run/low_processor_mode", false),
+		"low_processor_mode activado en project.godot")
+
+
 func test_movil_9_16() -> void:
 	await _check_layout(Vector2(720, 1280))
 

@@ -99,6 +99,12 @@ C:\Godot\Godot_v4.7.2-stable_win64_console.exe --headless --path . --export-debu
 - **Vibración**: al eliminar líneas el móvil vibra una vez (80 ms, `Haptics.DURATION_MS` en `scripts/ui/haptics.gd`), igual con una línea que con varias. Android exige declarar el permiso **Vibrate**, que está activado en el preset (`permissions/vibrate=true` en `export_presets.cfg`; en el editor: **Proyecto > Exportar > Android > Permisos > Vibrate**). Si lo desmarcas al reexportar, el móvil deja de vibrar sin dar ningún error. En Android se llama directamente al servicio `Vibrator` del sistema (con `JavaClassWrapper`) y con la categoría **MEDIA** (la de juegos y vídeo), en vez de `Input.vibrate_handheld`: esta última cuenta como "vibración al tocar" y Android la bloquea si el jugador tiene ese ajuste desactivado. Si algo falla, se usa `Input.vibrate_handheld`. Para ver qué hace el sistema con las vibraciones: `adb shell dumpsys vibrator_manager`. En el PC no vibra.
 - La partida se guarda al pasar a segundo plano, así que al volver sigue donde estaba.
 
+### Consumo de batería
+
+- **Solo se redibuja cuando algo cambia**: `application/run/low_processor_mode=true` en `project.godot` (en el editor: **Proyecto > Configuración del proyecto**, activa **Configuración avanzada** y ve a **Aplicación > Ejecutar > Low Processor Mode**). Sin esta opción, Godot pinta la pantalla entera en cada fotograma (60–120 veces por segundo) aunque no cambie nada. Con ella, solo pinta cuando hay un toque, una animación o un repintado pedido por el código; el resto del tiempo el juego espera sin gastar. Medido en el PC: una partida quieta pasa de unos 360 fotogramas en 3 s a 0.
+- **Animaciones que no paran nunca** y por eso siguen obligando a redibujar mientras se ven: la lluvia de bloques del menú (`block_rain.gd`), la "respiración" del botón Jugar (`menu_controller.gd`), el latido de la muestra seleccionada (`style_swatch.gd`) y el aura del hueco mágico cuando guarda un hechizo (`tray_view.gd`). El ahorro se nota sobre todo en la partida sin hechizo guardado.
+- **Al añadir animaciones**: todo lo que se dibuje en un `_draw` y cambie con el tiempo tiene que llamar a `queue_redraw()` (desde `_process`, desde el setter de la propiedad que anima un `Tween`, etc.). Lo que se anime cambiando `position`, `scale` o `modulate` se repinta solo. Un shader que use `TIME` se vería **parado** con esta opción, porque Godot no sabe que tiene que repintarlo.
+
 ## Estructura
 
 ```
