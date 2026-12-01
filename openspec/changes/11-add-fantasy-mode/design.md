@@ -21,7 +21,6 @@ La motivación y el alcance están en `proposal.md`.
 - Niveles, oleadas u objetivos. La partida sigue siendo infinita y por récord.
 - Que las criaturas aparezcan con aviso o que las traigan las piezas. Se descartó.
 - Más de un hechizo guardado a la vez.
-- Una pantalla de ayuda o bestiario aparte. Basta con la tarjeta de la primera vez.
 
 ## Decisions
 
@@ -103,6 +102,8 @@ Se suman aparte de los puntos de líneas, **sin multiplicador de racha**, igual 
 #### Estilos y tarjetas de la primera vez
 - Vaciar el tablero **cambia el estilo y desbloquea, como en los demás modos**. Las criaturas y la piedra cuentan como ocupadas, así que "vacío" significa vacío de verdad.
 - La primera vez que aparece cada criatura, hechizo o runa se muestra una **tarjeta breve** con lo que hace, que se cierra con un toque. Lo ya visto se guarda en el perfil y no vuelve a salir.
+- **Leyenda** (añadida al probar el modo): una pantalla con las 14 casillas especiales (4 criaturas, mímico, piedra, 4 hechizos y 4 runas), cada una con su dibujo, su nombre y su frase, agrupadas en criaturas, hechizos y runas. Siempre muestra todas, aunque no se hayan visto. Se abre con un botón "Leyenda" en el menú principal y en la pausa de las partidas de fantasía, y se cierra con un botón que vuelve a donde se estaba (la pausa sigue abierta debajo). Reutiliza los textos de las tarjetas y el mismo dibujo, para que digan lo mismo.
+  - *Alternativa descartada*: un botón "?" fijo en la pantalla de juego. Ocupa sitio en el marcador y la pausa ya está a un toque.
 
 ### Enfoque técnico
 

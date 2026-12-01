@@ -16,11 +16,11 @@ El menú principal SHALL tener, junto al interruptor "Girar piezas", un interrup
 ## MODIFIED Requirements
 
 ### Requirement: Contenido del menú principal
-El menú principal SHALL mostrar el nombre del juego como un logo formado por bloques, el récord de la combinación de modos elegida en los interruptores, un botón "Jugar", los interruptores "Girar piezas" y "Modo fantasía", y el selector de estilo inicial. Cada letra del logo SHALL ir dentro de un bloque dibujado con el estilo seleccionado. Su fondo SHALL usar el estilo seleccionado.
+El menú principal SHALL mostrar el nombre del juego como un logo formado por bloques, el récord de la combinación de modos elegida en los interruptores, un botón "Jugar", los interruptores "Girar piezas" y "Modo fantasía", un botón "Leyenda" que abre la leyenda del modo fantasía, y el selector de estilo inicial. Cada letra del logo SHALL ir dentro de un bloque dibujado con el estilo seleccionado. Su fondo SHALL usar el estilo seleccionado.
 
 #### Scenario: Abrir el menú
 - **WHEN** se muestra el menú principal
-- **THEN** se ven el nombre "RompeBloques" formado por bloques con una letra cada uno, el récord, el botón "Jugar", los interruptores "Girar piezas" y "Modo fantasía", y el selector de estilo
+- **THEN** se ven el nombre "RompeBloques" formado por bloques con una letra cada uno, el récord, el botón "Jugar", los interruptores "Girar piezas" y "Modo fantasía", el botón "Leyenda" y el selector de estilo
 
 #### Scenario: Logo con el estilo seleccionado
 - **WHEN** el jugador selecciona otro estilo desbloqueado en el selector

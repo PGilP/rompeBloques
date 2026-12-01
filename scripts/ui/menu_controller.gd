@@ -41,6 +41,10 @@ const BREATH_PERIOD: float = 1.2
 @onready var play_button: Button = %PlayButton
 @onready var rotation_switch: CheckButton = %RotationSwitch
 @onready var fantasy_switch: CheckButton = %FantasySwitch
+@onready var legend_button: Button = %LegendButton
+
+## Leyenda del modo fantasía (se crea por código en _ready).
+var legend: FantasyLegend
 @onready var style_grid: GridContainer = %StyleGrid
 
 ## Récord a mostrar (el de la combinación marcada en los interruptores). Lo
@@ -67,6 +71,10 @@ func _ready() -> void:
 	rotation_switch.toggled.connect(_on_rotation_toggled)
 	fantasy_switch.set_pressed_no_signal(SaveService.fantasy_enabled)
 	fantasy_switch.toggled.connect(_on_fantasy_toggled)
+	# La leyenda va encima de todo el menú y se abre con su botón.
+	legend = FantasyLegend.new()
+	add_child(legend)
+	legend_button.pressed.connect(legend.open)
 	# El botón "Continuar" está oculto salvo que haya una partida guardada.
 	# Un nodo oculto no ocupa sitio en el VBoxContainer, así que el resto del
 	# menú no deja ningún hueco.
@@ -168,9 +176,13 @@ func _mode_changed() -> void:
 	best_label.text = "Récord: %d" % best
 
 
-## Botón atrás de Android (o Esc en el PC): en el menú no hay nada que cerrar
-## ni volver, así que devolvemos false = "no lo gestiono" y main.gd cierra la app.
+## Botón atrás de Android (o Esc en el PC): si la leyenda está abierta, la
+## cierra. Si no, en el menú no hay nada que cerrar ni volver, así que
+## devolvemos false = "no lo gestiono" y main.gd cierra la app.
 func handle_back() -> bool:
+	if legend.visible:
+		legend.close()
+		return true
 	return false
 
 

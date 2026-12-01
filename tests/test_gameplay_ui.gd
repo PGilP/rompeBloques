@@ -412,6 +412,28 @@ func test_partida_sin_fantasia_tablero_sin_capa() -> void:
 	await _open(["dot", "dot", "dot"])
 	assert_eq(_board_view().fantasy, null)
 	assert_false(_tray_view().has_spell_slot(), "sin hueco mágico")
+	_main.pause_game()
+	assert_false(_main.legend_button.visible, "sin fantasía, la pausa no tiene leyenda")
+	_main.resume_game()
+	_close()
+
+
+func test_leyenda_desde_la_pausa_de_fantasia() -> void:
+	await _open_fantasy(["dot", "dot", "dot"])
+	var filled_before := _board().filled_count()
+	var tray_before := _state().tray.duplicate()
+	_main.pause_game()
+	assert_true(_main.legend_button.visible, "en fantasía, la pausa tiene leyenda")
+	_main.legend_button.pressed.emit()
+	assert_true(_main.legend.visible, "se abre la leyenda")
+	assert_eq(_main.legend.rows.size(), 14, "las 14 casillas especiales")
+	_main.legend.close_button.pressed.emit()
+	assert_false(_main.legend.visible, "se cierra")
+	assert_true(_main.pause_layer.visible, "la pausa sigue abierta")
+	assert_true(tree.paused, "el juego sigue parado")
+	assert_eq(_board().filled_count(), filled_before, "el tablero no cambia")
+	assert_eq(_state().tray, tray_before, "la bandeja no cambia")
+	_main.resume_game()
 	_close()
 
 

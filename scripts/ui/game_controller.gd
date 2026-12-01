@@ -34,6 +34,10 @@ const BASE_MARGIN: int = 24
 @onready var resume_button: Button = %ResumeButton
 @onready var exit_button: Button = %ExitButton
 @onready var first_time_layer: FirstTimeLayer = %FirstTimeLayer
+@onready var legend_button: Button = %LegendButton
+
+## Leyenda del modo fantasía, encima de la pausa (se crea en _ready).
+var legend: FantasyLegend
 
 ## Modo de la partida nueva: false = clásico, true = con giro. Lo fija main.gd
 ## (desde el interruptor del menú) antes de añadir la pantalla al árbol. Al
@@ -101,6 +105,11 @@ func _ready() -> void:
 	state.board_changed.connect(_check_first_time, CONNECT_DEFERRED)
 	state.tray_changed.connect(_check_first_time, CONNECT_DEFERRED)
 	first_time_layer.all_closed.connect(_on_cards_closed)
+	# La leyenda es hija de la capa de pausa: se ve encima de ella y funciona
+	# con el juego parado. Al cerrarla, la pausa sigue abierta debajo.
+	legend = FantasyLegend.new()
+	pause_layer.add_child(legend)
+	legend_button.pressed.connect(legend.open)
 
 	# Antes de cargar se pone el récord del clásico: las partidas guardadas
 	# antes de existir el modo con giro (las únicas a las que les pueden faltar
@@ -184,6 +193,8 @@ func _on_cards_closed() -> void:
 ## se crea de nuevo en cada partida.
 func _sync_fantasy() -> void:
 	board_view.fantasy = state.fantasy
+	# El botón "Leyenda" de la pausa solo tiene sentido en fantasía.
+	legend_button.visible = state.fantasy != null
 
 
 ## Detiene la partida y muestra el menú de pausa.
@@ -225,11 +236,14 @@ func _on_game_over(score: int, best: int, is_new_best: bool) -> void:
 
 ## Botón atrás de Android (o Esc en el PC). Devuelve true si lo gestiona:
 ##   - fin de partida -> vuelve al menú
+##   - leyenda abierta -> la cierra (la pausa sigue abierta)
 ##   - pausa abierta  -> la cierra y la partida sigue
 ##   - partida        -> abre la pausa (la app no se cierra)
 func handle_back() -> bool:
 	if game_over_layer.visible:
 		_on_menu_pressed()
+	elif legend.visible:
+		legend.close()
 	elif pause_layer.visible:
 		resume_game()
 	else:

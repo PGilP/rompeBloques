@@ -37,6 +37,21 @@ func test_contenido_del_menu() -> void:
 	_close()
 
 
+func test_leyenda_desde_el_menu() -> void:
+	await _open()
+	var menu := _menu()
+	assert_false(menu.legend.visible, "cerrada al principio")
+	menu.legend_button.pressed.emit()
+	assert_true(menu.legend.visible, "el botón Leyenda la abre")
+	assert_eq(menu.legend.rows.size(), 14, "las 14 casillas especiales")
+	for id in menu.legend.rows:
+		assert_true(FantasyLegend.entry(id)[1].length() > 0, "%s tiene explicación" % id)
+	menu.legend.close_button.pressed.emit()
+	assert_false(menu.legend.visible, "Cerrar la oculta")
+	assert_true(_main.current_screen is MenuController, "se sigue en el menú")
+	_close()
+
+
 func test_fondo_animado_en_el_menu() -> void:
 	await _open()
 	var rain := _menu().get_node("Rain") as BlockRain

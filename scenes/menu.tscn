@@ -109,6 +109,16 @@ theme_override_font_sizes/font_size = 40
 text = "Modo fantasía"
 script = ExtResource("7_switch")
 
+; Abre la leyenda del modo fantasía (la crea menu_controller.gd por código).
+[node name="LegendButton" type="Button" parent="Center/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(300, 80)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 36
+text = "Leyenda"
+script = ExtResource("4_button")
+
 [node name="StyleCaption" type="Label" parent="Center/Box"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 32

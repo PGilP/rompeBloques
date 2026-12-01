@@ -299,6 +299,16 @@ theme_override_font_sizes/font_size = 44
 text = "Seguir jugando"
 script = ExtResource("9_button")
 
+; Solo en las partidas de fantasía: abre la leyenda (la crea game_controller.gd).
+[node name="LegendButton" type="Button" parent="PauseLayer/Center/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(420, 110)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 44
+text = "Leyenda"
+script = ExtResource("9_button")
+
 [node name="ExitButton" type="Button" parent="PauseLayer/Center/Box"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(420, 110)

@@ -60,6 +60,26 @@ func test_atras_en_el_menu_no_lo_gestiona() -> void:
 	_close()
 
 
+func test_atras_con_la_leyenda_abierta_la_cierra() -> void:
+	await _open()
+	var menu: MenuController = _main.current_screen
+	menu.legend.open()
+	assert_true(_main.handle_back(), "en el menú, atrás cierra la leyenda")
+	assert_false(menu.legend.visible)
+	assert_true(_main.current_screen is MenuController, "la app no se cierra")
+	_main.show_game(false)
+	await tree.process_frame
+	await tree.process_frame
+	var game: GameController = _main.current_screen
+	game.pause_game()
+	game.legend.open()
+	assert_true(_main.handle_back())
+	assert_false(game.legend.visible, "en la pausa, atrás cierra la leyenda")
+	assert_true(game.pause_layer.visible, "la pausa sigue abierta")
+	game.resume_game()
+	_close()
+
+
 func test_atras_en_partida_abre_la_pausa() -> void:
 	await _open_game()
 	var game: GameController = _main.current_screen

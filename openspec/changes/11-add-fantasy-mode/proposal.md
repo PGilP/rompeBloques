@@ -27,6 +27,7 @@ Las partidas de RompeBloques son siempre iguales en lo esencial: colocar piezas 
     - **Fuego**: destruye además las 4 celdas vecinas.
     - **Tiempo**: suma 2 turnos a la cuenta atrás de los Relojes.
 - La primera vez que aparece cada criatura, hechizo o runa, una **tarjeta breve** explica qué hace.
+- Una **leyenda** con todas las casillas especiales y lo que hace cada una, que se abre desde el menú principal y desde la pausa de las partidas de fantasía.
 - **Rampa de dificultad continua**: la partida sigue siendo infinita y por récord, y las criaturas aparecen cada vez más a menudo y más fuertes.
 - **Cada uno de los 5 estilos artísticos dibuja a su manera** las 4 criaturas, los 4 hechizos y las 4 runas, todo por código.
 - La partida guardada y el perfil guardan los datos nuevos: el estado de las criaturas, las runas y los hechizos, el interruptor, los 4 récords y las tarjetas ya vistas. Los datos guardados antes de este cambio se siguen leyendo.
