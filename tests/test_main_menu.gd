@@ -284,11 +284,29 @@ func test_jugar_principal_y_los_demas_secundarios() -> void:
 
 
 func test_el_menu_cabe_en_9_16_con_todo_visible() -> void:
+	await _check_menu_fits("")
+
+
+## Pixel art tiene una letra más ancha y el título más largo es el de
+## "Minimalista pastel" (change 15).
+func test_el_menu_cabe_en_9_16_en_pixel_art() -> void:
+	await _check_menu_fits("pixel")
+
+
+## Abre el menú con todo visible (partida guardada, fantasía y un notch) y
+## comprueba que todo cabe. Con "style_id", se ve con ese estilo y con
+## "Minimalista pastel" como estilo elegido (el nombre más largo).
+func _check_menu_fits(style_id: String) -> void:
 	StyleManager.reset()
 	SaveService.fantasy_enabled = true
 	SaveService.save_profile()
 	await _open()
 	var menu := _menu()
+	if not style_id.is_empty():
+		StyleManager.rotation.unlock("pastel")
+		StyleManager.select_start("pastel")
+		StyleManager.set_current_by_id(style_id)
+		assert_eq(menu.style_caption.text, "ESTILO INICIAL: MINIMALISTA PASTEL")
 	# Como si hubiera partida guardada, y con un notch arriba y barra abajo.
 	menu.continue_button.visible = true
 	menu.apply_safe_insets(Vector4(0.0, 100.0, 0.0, 40.0))

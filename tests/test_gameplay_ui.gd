@@ -745,6 +745,24 @@ func test_purificar_atenuado_sin_criaturas() -> void:
 
 ## Abre la pantalla de juego con una partida de fantasía nueva (semilla fija)
 ## y una bandeja concreta, sin runas ni hechizos al azar.
+# --- Tamaño de las piezas en la bandeja (change 15) -------------------------------
+
+func test_piezas_de_la_bandeja_a_dos_tercios_del_tablero() -> void:
+	await _open(["square2", "dot", "dot"])
+	var ratio: float = _slot_view(0).cell_size / _board_view().cell_size()
+	assert_true(ratio >= 0.6 and ratio <= 0.7, "celda de la bandeja al %.2f del tablero" % ratio)
+	_close()
+
+
+func test_linea_de_5_cabe_en_su_hueco_con_fantasia() -> void:
+	await _open_fantasy(["line5_h", "dot", "dot"])
+	var view := _slot_view(0)
+	var piece_rect := Rect2(view.position + view.draw_offset, view.pixel_size())
+	assert_true(_tray_view().slot_rect(0).encloses(piece_rect), "la línea de 5 se ve entera en su hueco")
+	assert_true(view.cell_size < _slot_view(1).cell_size, "y algo más pequeña que las demás")
+	_close()
+
+
 func _open_fantasy(tray: Array, cards_seen: bool = true) -> void:
 	# Con todas las tarjetas ya vistas no sale ninguna (no bloquean la bandeja).
 	SaveService.fantasy_seen.assign(FirstTimeLayer.CARDS.keys() if cards_seen else [])

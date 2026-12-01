@@ -127,7 +127,7 @@ static func _glyph_clock(canvas: CanvasItem, rect: Rect2, color: Color, style: A
 	# Esfera y, en el centro, el número de turnos que le quedan (bien grande).
 	var center := rect.get_center()
 	StrokePainter.ring(canvas, center, rect.size.x * 0.36, color, style)
-	var font: Font = ThemeDB.fallback_font
+	var font: Font = StyleManager.font_for(style)
 	var font_size: int = int(rect.size.y * 0.42)
 	var text := str(count)
 	var width: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x

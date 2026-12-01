@@ -20,6 +20,27 @@ static var _box: StyleBoxFlat = StyleBoxFlat.new()
 ## iguales) en los estilos de celdas lisas, para que no compitan con los bloques.
 const EMPTY_CELL_BLEND: float = 0.3
 
+## Halo de los bloques de Neón: número de anillos y hasta dónde llega el más
+## exterior, como fracción del lado del bloque. Con más anillos el halo se
+## difumina más suave; con más alcance brilla más pero ensucia las celdas
+## vecinas (por encima de ~0,25 dejan de verse claramente vacías).
+const NEON_GLOW_LAYERS: int = 5
+const NEON_GLOW_SPREAD: float = 0.25
+## Opacidad del anillo más cercano al bloque y del más lejano.
+const NEON_GLOW_INNER_ALPHA: float = 0.45
+const NEON_GLOW_OUTER_ALPHA: float = 0.04
+
+## Fondo de Neón: altura del horizonte (fracción de la pantalla), número de
+## líneas que salen del punto de fuga, cuánto crece la separación entre las
+## líneas horizontales al acercarse y opacidad de la rejilla.
+const NEON_HORIZON: float = 0.38
+const NEON_GRID_RAYS: int = 13
+const NEON_GRID_RATIO: float = 1.35
+const NEON_GRID_ALPHA: float = 0.10
+## Resplandores del fondo: capas de cada uno y opacidad total en el centro.
+const NEON_GLOW_BG_LAYERS: int = 8
+const NEON_GLOW_BG_ALPHA: float = 0.10
+
 
 # --- Fondo --------------------------------------------------------------
 
@@ -35,18 +56,7 @@ static func draw_background(canvas: CanvasItem, rect: Rect2, style: ArtStyle) ->
 
 	match style.painter:
 		ArtStyle.Painter.NEON:
-			# Rejilla muy tenue, como un "synthwave".
-			var line := style.accent_color
-			line.a = 0.06
-			var step: float = 64.0
-			var x: float = rect.position.x
-			while x <= rect.end.x:
-				canvas.draw_line(Vector2(x, rect.position.y), Vector2(x, rect.end.y), line, 1.0)
-				x += step
-			var y: float = rect.position.y
-			while y <= rect.end.y:
-				canvas.draw_line(Vector2(rect.position.x, y), Vector2(rect.end.x, y), line, 1.0)
-				y += step
+			_draw_neon_background(canvas, rect, style)
 		ArtStyle.Painter.PASTEL:
 			# Círculos suaves y casi transparentes.
 			var soft := Color(1, 1, 1, 0.35)
@@ -69,6 +79,49 @@ static func draw_background(canvas: CanvasItem, rect: Rect2, style: ArtStyle) ->
 			canvas.draw_circle(rect.position + rect.size * Vector2(0.12, 0.45), rect.size.x * 0.11, bubble)
 			canvas.draw_circle(rect.position + rect.size * Vector2(0.75, 0.8), rect.size.x * 0.2, bubble)
 			canvas.draw_circle(rect.position + rect.size * Vector2(0.3, 0.97), rect.size.x * 0.08, bubble)
+
+
+## Fondo de Neón: dos resplandores de color y una rejilla "synthwave" en
+## perspectiva que se aleja hacia un horizonte. Es estático (solo se pinta al
+## cambiar de estilo) y tenue, para que el tablero destaque encima.
+static func _draw_neon_background(canvas: CanvasItem, rect: Rect2, style: ArtStyle) -> void:
+	# Resplandores: círculos concéntricos muy transparentes; al superponerse,
+	# el centro brilla más y el borde se difumina.
+	_soft_glow(canvas, rect.position + rect.size * Vector2(0.15, 0.12), rect.size.x * 0.55, style.button_color)
+	_soft_glow(canvas, rect.position + rect.size * Vector2(0.9, 0.85), rect.size.x * 0.6, style.highlight_color)
+
+	var line := style.highlight_color
+	line.a = NEON_GRID_ALPHA
+	var horizon_y: float = rect.position.y + rect.size.y * NEON_HORIZON
+	var vanish := Vector2(rect.get_center().x, horizon_y)
+	# Líneas que salen del punto de fuga y se abren hasta el borde de abajo
+	# (más allá de los lados, para que lleguen a las esquinas).
+	for i in NEON_GRID_RAYS:
+		var t: float = float(i) / float(NEON_GRID_RAYS - 1)
+		var bottom_x: float = lerpf(rect.position.x - rect.size.x, rect.end.x + rect.size.x, t)
+		canvas.draw_line(vanish, Vector2(bottom_x, rect.end.y), line, 1.5)
+	# Líneas horizontales cada vez más separadas al acercarse: es lo que da la
+	# sensación de suelo que se aleja.
+	var gap: float = 6.0
+	var y: float = horizon_y + gap
+	while y < rect.end.y:
+		canvas.draw_line(Vector2(rect.position.x, y), Vector2(rect.end.x, y), line, 1.5)
+		gap *= NEON_GRID_RATIO
+		y += gap
+	# El horizonte, algo más marcado.
+	var horizon := style.highlight_color
+	horizon.a = NEON_GRID_ALPHA * 2.5
+	canvas.draw_line(Vector2(rect.position.x, horizon_y), Vector2(rect.end.x, horizon_y), horizon, 2.0)
+
+
+## Resplandor redondo difuminado: círculos de radio decreciente, cada uno con
+## un poco de opacidad, que se acumulan hacia el centro.
+static func _soft_glow(canvas: CanvasItem, center: Vector2, radius: float, color: Color) -> void:
+	var c := color
+	c.a = NEON_GLOW_BG_ALPHA / NEON_GLOW_BG_LAYERS
+	for i in NEON_GLOW_BG_LAYERS:
+		var r: float = radius * (1.0 - float(i) / float(NEON_GLOW_BG_LAYERS))
+		canvas.draw_circle(center, r, c)
 
 
 ## Tablones horizontales con vetas, para el fondo de Madera.
@@ -211,14 +264,23 @@ static func block_fill_color(color: Color, style: ArtStyle) -> Color:
 	return color
 
 
-## Neón: bloque oscuro con borde del color de la familia y un halo de
-## rectángulos con alfa decreciente.
+## Neón: bloque oscuro con borde del color de la familia y un halo de luz.
+## El halo son anillos redondeados cada vez más grandes y más transparentes,
+## pintados de fuera hacia dentro: al superponerse, el brillo es más fuerte
+## pegado al bloque y se difumina hacia fuera, como un tubo de neón.
 static func _draw_neon(canvas: CanvasItem, rect: Rect2, color: Color, alpha: float) -> void:
 	var radius: float = rect.size.x * 0.12
+	var reach: float = rect.size.x * NEON_GLOW_SPREAD
 	var halo := color
-	for i in 3:
-		halo.a = color.a * (0.22 - 0.07 * i)
-		_round_rect(canvas, rect.grow(2.0 + 3.0 * i), halo, radius + 2.0 + 3.0 * i)
+	for i in range(NEON_GLOW_LAYERS - 1, -1, -1):
+		# t va de 0 (anillo pegado al bloque) a 1 (el más exterior). La
+		# opacidad baja en línea recta; como los anillos se superponen, la luz
+		# acumulada ya cae más rápido cerca del bloque y se difumina al alejarse.
+		var t: float = float(i) / float(NEON_GLOW_LAYERS - 1)
+		var fade: float = 1.0 - t
+		halo.a = color.a * lerpf(NEON_GLOW_OUTER_ALPHA, NEON_GLOW_INNER_ALPHA, fade)
+		var grow: float = lerpf(2.0, reach, t)
+		_round_rect(canvas, rect.grow(grow), halo, radius + grow)
 	var fill := color.darkened(0.68)
 	fill.a = alpha
 	_round_rect(canvas, rect, fill, radius)

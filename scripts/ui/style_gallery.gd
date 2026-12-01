@@ -28,7 +28,7 @@ class Row extends Control:
 
 	func _draw() -> void:
 		var row := Rect2(Vector2.ZERO, size)
-		var font: Font = ThemeDB.fallback_font
+		var font: Font = StyleManager.font_for(style)
 
 		# Fondo y base del tablero del estilo, ocupando toda la fila.
 		BlockPainter.draw_background(self, row, style)

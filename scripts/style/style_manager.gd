@@ -38,6 +38,8 @@ var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 ## Todos los estilos cargados, por id.
 var _styles: Dictionary = {}
+## Tema con la letra de píxeles (se crea la primera vez que hace falta).
+var _pixel_theme: Theme
 
 
 func _init() -> void:
@@ -53,8 +55,7 @@ func _init() -> void:
 func reset() -> void:
 	rotation = StyleRotation.new([DEFAULT_ID] as Array[String])
 	selected_start = _styles[DEFAULT_ID]
-	current = selected_start
-	style_changed.emit(current)
+	_set_current(selected_start)
 
 
 ## Devuelve el estilo con ese id (o null si no existe).
@@ -105,7 +106,44 @@ func advance_style() -> void:
 
 func _set_current(style: ArtStyle) -> void:
 	current = style
+	# La letra se cambia antes de avisar, para que al repintarse ya la usen.
+	_apply_font()
 	style_changed.emit(current)
+
+
+func _ready() -> void:
+	# En _init aún no hay árbol: la letra del estilo inicial se pone aquí.
+	_apply_font()
+
+
+## Letra con la que se dibuja el texto en el estilo actual: la de píxeles en
+## Pixel art y la normal en los demás. La usan los scripts que dibujan texto a
+## mano (draw_string); los Labels y botones la reciben solos del tema.
+func current_font() -> Font:
+	return font_for(current)
+
+
+## Letra de un estilo cualquiera (para quien dibuja varios estilos a la vez).
+func font_for(style: ArtStyle) -> Font:
+	if style != null and style.painter == ArtStyle.Painter.PIXEL:
+		return PixelFont.get_font()
+	return ThemeDB.fallback_font
+
+
+## Pone la letra del estilo actual en toda la interfaz. Un Theme en la ventana
+## raíz lo heredan todos los Control (también los que se crean por código), así
+## que basta con cambiarlo aquí. Sin tema (null) se usa la letra normal.
+func _apply_font() -> void:
+	if not is_inside_tree():
+		return
+	var root: Window = get_tree().root
+	if current != null and current.painter == ArtStyle.Painter.PIXEL:
+		if _pixel_theme == null:
+			_pixel_theme = Theme.new()
+			_pixel_theme.default_font = PixelFont.get_font()
+		root.theme = _pixel_theme
+	else:
+		root.theme = null
 
 
 # --- Guardado ---------------------------------------------------------------

@@ -96,7 +96,9 @@ func _draw() -> void:
 	var style: ArtStyle = StyleManager.current
 	var letters: String = "".join(ROWS)
 	var rects := letter_rects()
-	var font: Font = ThemeDB.fallback_font
+	# La letra del estilo actual (la de píxeles en Pixel art).
+	var font: Font = StyleManager.current_font()
+	var pixel: bool = style.painter == ArtStyle.Painter.PIXEL
 	var side: float = block_size()
 	var font_size: int = int(side * 0.62)
 	var outline_size: int = maxi(2, int(side * 0.08))
@@ -128,7 +130,13 @@ func _draw() -> void:
 		var baseline: float = rect.position.y + (rect.size.y + ascent - descent) / 2.0
 		var pos := Vector2(rect.position.x, baseline)
 		var letter: String = letters[i]
-		draw_string_outline(font, pos, letter, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x,
-			font_size, outline_size, outline)
+		if pixel:
+			# La letra de píxeles no admite contorno: una sombra dura desplazada.
+			var shadow := Vector2(outline_size, outline_size)
+			draw_string(font, pos + shadow, letter, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x,
+				font_size, outline)
+		else:
+			draw_string_outline(font, pos, letter, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x,
+				font_size, outline_size, outline)
 		draw_string(font, pos, letter, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x,
 			font_size, letter_color)

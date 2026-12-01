@@ -121,13 +121,20 @@ func _draw() -> void:
 	# Base del tablero (marco, esquinas...) según el estilo.
 	BlockPainter.draw_board(self, Rect2(Vector2.ZERO, size), style, cell_size() * 0.15)
 
-	# Las 64 celdas: vacías o con el bloque del color de su familia.
+	# Las 64 celdas, en dos pasadas: primero las vacías y después los bloques.
+	# Así el halo de un bloque (el brillo del Neón) queda por encima de las
+	# celdas vacías de al lado, en vez de quedar tapado por las que se pintan
+	# después que él.
+	for y in GRID_SIZE:
+		for x in GRID_SIZE:
+			if board == null or board.get_cell(x, y) == BoardModel.EMPTY:
+				BlockPainter.draw_empty_cell(self, cell_rect(x, y), style)
 	for y in GRID_SIZE:
 		for x in GRID_SIZE:
 			var family: int = board.get_cell(x, y) if board != null else BoardModel.EMPTY
 			var cell := Vector2i(x, y)
 			if family == BoardModel.EMPTY:
-				BlockPainter.draw_empty_cell(self, cell_rect(x, y), style)
+				continue
 			elif fantasy != null and fantasy.has_creature(cell):
 				FantasyPainter.draw_creature(self, _drawn_rect(x, y), fantasy.creatures[cell], style)
 			elif fantasy != null and fantasy.stones.has(cell):

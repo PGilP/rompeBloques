@@ -148,7 +148,7 @@ script = ExtResource("2_board")
 ; Bandeja sin panel: las piezas flotan sobre el fondo (TrayView dibuja una
 ; sombra suave bajo cada una).
 [node name="TrayArea" type="Control" parent="Margin/Layout"]
-custom_minimum_size = Vector2(0, 260)
+custom_minimum_size = Vector2(0, 320)
 layout_mode = 2
 
 [node name="TrayView" type="Control" parent="Margin/Layout/TrayArea"]

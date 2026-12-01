@@ -7,6 +7,8 @@ extends Label
 const DURATION: float = 0.8
 ## Cuántos píxeles sube mientras dura.
 const RISE: float = 90.0
+## Desplazamiento de la sombra dura que sustituye al contorno en Pixel art.
+const PIXEL_SHADOW: int = 4
 
 
 ## Muestra "message" centrado en "center" con el color indicado.
@@ -18,7 +20,15 @@ func pop(message: String, color: Color, center: Vector2, max_width: float = 0.0)
 	# Pixel art pone los textos en mayúsculas; el contorno depende del estilo.
 	text = style.format_text(message)
 	add_theme_color_override("font_color", color)
-	add_theme_color_override("font_outline_color", style.outline_color)
+	if style.painter == ArtStyle.Painter.PIXEL:
+		# La letra de píxeles es de mapa de bits y Godot no le dibuja contorno.
+		# En su lugar, una sombra dura desplazada, que además pega con el estilo.
+		add_theme_constant_override("outline_size", 0)
+		add_theme_color_override("font_shadow_color", style.outline_color)
+		add_theme_constant_override("shadow_offset_x", PIXEL_SHADOW)
+		add_theme_constant_override("shadow_offset_y", PIXEL_SHADOW)
+	else:
+		add_theme_color_override("font_outline_color", style.outline_color)
 	# Ajusta el tamaño de la etiqueta al texto para poder centrarla.
 	reset_size()
 	if max_width > 0.0 and size.x > max_width:

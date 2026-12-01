@@ -142,6 +142,7 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 32
 text = "Estilo inicial"
 horizontal_alignment = 1
+autowrap_mode = 3
 script = ExtResource("3_label")
 
 ; Las casillas de estilo las añade menu_controller.gd por código.

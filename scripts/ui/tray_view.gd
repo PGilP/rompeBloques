@@ -12,8 +12,10 @@
 class_name TrayView
 extends Control
 
-## Tamaño de las piezas en la bandeja respecto a las del tablero.
-const TRAY_SCALE: float = 0.5
+## Tamaño de las piezas en la bandeja respecto a las del tablero: unos dos
+## tercios, para que se vean bien y se agarren fácil con el dedo. Las piezas
+## largas que no caben a este tamaño se reducen un poco más (ver _layout).
+const TRAY_SCALE: float = 0.65
 
 ## Distancia, en celdas, entre el dedo y el borde inferior de la pieza
 ## arrastrada. Así el dedo no tapa la pieza.

@@ -199,6 +199,59 @@ func test_icon_view_se_repinta_al_cambiar_de_estilo() -> void:
 	StyleManager.reset()
 
 
+# --- Letra pixel (change 15) ------------------------------------------------------
+
+const PIXEL_REQUIRED: String = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ÁÉÍÓÚÜÑ¡!¿?:.,-+×%'()/ "
+
+
+func test_letra_pixel_tiene_todos_los_caracteres() -> void:
+	var font: FontFile = PixelFont.get_font()
+	for character in PIXEL_REQUIRED:
+		assert_true(font.has_char(character.unicode_at(0)), "tiene '%s'" % character)
+	for character in "abcñáéíóú":
+		assert_true(font.has_char(character.unicode_at(0)), "minúscula '%s'" % character)
+
+
+func test_letra_pixel_avanza_lo_mismo_en_cada_letra() -> void:
+	var font: FontFile = PixelFont.get_font()
+	var one: float = font.get_string_size("A", HORIZONTAL_ALIGNMENT_LEFT, -1, 72).x
+	var two: float = font.get_string_size("AB", HORIZONTAL_ALIGNMENT_LEFT, -1, 72).x
+	assert_true(one > 0.0, "la letra ocupa sitio")
+	# Godot redondea cada avance a píxeles enteros: se admite 1,5 px de error.
+	assert_almost_eq(two, one * 2.0, 1.5, "dos letras ocupan el doble")
+	var expected: float = 72.0 * PixelFont.ADVANCE_COLS / (PixelFont.FIXED_SIZE / PixelFont.UNIT)
+	assert_almost_eq(one, expected, 1.0, "se escala desde el tamaño fijo")
+
+
+func test_la_letra_pixel_se_pone_y_se_quita_con_el_estilo() -> void:
+	StyleManager.reset()
+	var label := Label.new()
+	tree.root.add_child(label)
+	assert_false(label.get_theme_font("font") == PixelFont.get_font(), "en Neón, letra normal")
+	StyleManager.set_current_by_id("pixel")
+	assert_eq(label.get_theme_font("font"), PixelFont.get_font(), "en Pixel art, letra de píxeles")
+	assert_eq(StyleManager.current_font(), PixelFont.get_font(), "también para dibujar a mano")
+	StyleManager.set_current_by_id("neon")
+	assert_false(label.get_theme_font("font") == PixelFont.get_font(), "al salir, vuelve la normal")
+	assert_eq(StyleManager.current_font(), ThemeDB.fallback_font)
+	label.free()
+	StyleManager.reset()
+
+
+func test_texto_flotante_en_pixel_lleva_sombra_y_no_contorno() -> void:
+	StyleManager.reset()
+	StyleManager.set_current_by_id("pixel")
+	var text: FloatingText = load("res://scenes/effects/floating_text.tscn").instantiate()
+	tree.root.add_child(text)
+	text.pop("¡Tablero limpio!", Color.WHITE, Vector2(300, 300))
+	assert_eq(text.get_theme_constant("outline_size"), 0, "sin contorno")
+	assert_eq(text.get_theme_constant("shadow_offset_y"), FloatingText.PIXEL_SHADOW, "con sombra dura")
+	assert_eq(text.get_theme_font("font"), PixelFont.get_font(), "con la letra de píxeles")
+	assert_eq(text.text, "¡TABLERO LIMPIO!")
+	text.free()
+	StyleManager.reset()
+
+
 # --- Color de botón de cada estilo (change 14) ----------------------------------
 
 func test_neon_pixel_y_madera_tienen_botones_distintos() -> void:
