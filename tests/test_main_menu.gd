@@ -39,8 +39,13 @@ func test_contenido_del_menu() -> void:
 
 
 func test_leyenda_desde_el_menu() -> void:
+	# El botón "Leyenda" solo se ve con el modo fantasía (change 13).
+	StyleManager.reset()
+	SaveService.fantasy_enabled = true
+	SaveService.save_profile()
 	await _open()
 	var menu := _menu()
+	assert_true(menu.legend_button.visible, "con fantasía se ve el botón")
 	assert_false(menu.legend.visible, "cerrada al principio")
 	menu.legend_button.pressed.emit()
 	assert_true(menu.legend.visible, "el botón Leyenda la abre")
@@ -264,6 +269,29 @@ func test_el_interruptor_de_fantasia_arranca_como_en_el_perfil() -> void:
 	await _open()
 	assert_true(_menu().fantasy_switch.visible)
 	assert_true(_menu().fantasy_switch.button_pressed)
+	_close()
+
+
+# --- Botón "Leyenda" solo con el modo fantasía (change 13) -----------------------
+
+func test_sin_fantasia_no_se_ve_la_leyenda() -> void:
+	StyleManager.reset()
+	SaveService.fantasy_enabled = false
+	SaveService.save_profile()
+	await _open()
+	assert_false(_menu().legend_button.visible, "sin fantasía el botón está oculto")
+	_close()
+
+
+func test_el_interruptor_muestra_y_oculta_la_leyenda() -> void:
+	StyleManager.reset()
+	SaveService.fantasy_enabled = false
+	SaveService.save_profile()
+	await _open()
+	_menu().fantasy_switch.button_pressed = true
+	assert_true(_menu().legend_button.visible, "al activar la fantasía aparece")
+	_menu().fantasy_switch.button_pressed = false
+	assert_false(_menu().legend_button.visible, "al apagarla desaparece")
 	_close()
 
 

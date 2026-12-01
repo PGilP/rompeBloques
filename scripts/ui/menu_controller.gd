@@ -75,6 +75,9 @@ func _ready() -> void:
 	legend = FantasyLegend.new()
 	add_child(legend)
 	legend_button.pressed.connect(legend.open)
+	# La leyenda solo habla de las casillas del modo fantasía, así que su botón
+	# solo se ve con ese modo activado. Como "Continuar", oculto no deja hueco.
+	legend_button.visible = SaveService.fantasy_enabled
 	# El botón "Continuar" está oculto salvo que haya una partida guardada.
 	# Un nodo oculto no ocupa sitio en el VBoxContainer, así que el resto del
 	# menú no deja ningún hueco.
@@ -166,6 +169,8 @@ func _on_rotation_toggled(enabled: bool) -> void:
 ## Se ha movido el interruptor "Modo fantasía" (igual que el de giro).
 func _on_fantasy_toggled(enabled: bool) -> void:
 	SaveService.fantasy_enabled = enabled
+	# El botón "Leyenda" aparece o desaparece al momento con el interruptor.
+	legend_button.visible = enabled
 	_mode_changed()
 
 
