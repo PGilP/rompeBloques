@@ -51,7 +51,7 @@ grow_vertical = 2
 
 [node name="Box" type="VBoxContainer" parent="Center"]
 layout_mode = 2
-theme_override_constants/separation = 36
+theme_override_constants/separation = 24
 
 ; Logo: el nombre con una letra en cada bloque, en el estilo seleccionado.
 [node name="Logo" type="Control" parent="Center/Box"]
@@ -85,19 +85,20 @@ role = 1
 ; Solo se ve si hay una partida guardada (lo decide menu_controller.gd).
 [node name="ContinueButton" type="Button" parent="Center/Box"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(460, 130)
+custom_minimum_size = Vector2(460, 110)
 layout_mode = 2
 size_flags_horizontal = 4
-theme_override_font_sizes/font_size = 56
+theme_override_font_sizes/font_size = 52
 text = "Continuar"
 script = ExtResource("4_button")
+secondary = true
 
 [node name="PlayButton" type="Button" parent="Center/Box"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(460, 130)
+custom_minimum_size = Vector2(460, 110)
 layout_mode = 2
 size_flags_horizontal = 4
-theme_override_font_sizes/font_size = 56
+theme_override_font_sizes/font_size = 52
 text = "Jugar"
 script = ExtResource("4_button")
 
@@ -126,26 +127,28 @@ script = ExtResource("7_switch")
 ; Abre la leyenda del modo fantasía (la crea menu_controller.gd por código).
 [node name="LegendButton" type="Button" parent="Center/Box"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(300, 80)
+custom_minimum_size = Vector2(300, 72)
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 36
 text = "Leyenda"
 script = ExtResource("4_button")
+secondary = true
 
+; Título del selector: "Estilo inicial: <nombre>". El texto lo pone menu_controller.gd.
 [node name="StyleCaption" type="Label" parent="Center/Box"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 32
 text = "Estilo inicial"
 horizontal_alignment = 1
 script = ExtResource("3_label")
-follow_uppercase = true
 
 ; Las casillas de estilo las añade menu_controller.gd por código.
 [node name="StyleGrid" type="GridContainer" parent="Center/Box"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 4
-theme_override_constants/h_separation = 24
+theme_override_constants/h_separation = 14
 theme_override_constants/v_separation = 24
-columns = 3
+columns = 5

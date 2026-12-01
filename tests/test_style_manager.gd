@@ -199,6 +199,69 @@ func test_icon_view_se_repinta_al_cambiar_de_estilo() -> void:
 	StyleManager.reset()
 
 
+# --- Color de botón de cada estilo (change 14) ----------------------------------
+
+func test_neon_pixel_y_madera_tienen_botones_distintos() -> void:
+	var sm := _sm()
+	var colors: Array[Color] = []
+	for id in ["neon", "pixel", "wood"]:
+		var color: Color = sm.get_style(id).button_color
+		assert_false(color in colors, "%s tiene un color de botón propio" % id)
+		colors.append(color)
+	assert_false(sm.get_style("neon").button_color == sm.get_style("neon").accent_color,
+		"en Neón el botón ya no es el amarillo del acento")
+
+
+func test_texto_de_los_botones_legible() -> void:
+	for style in _sm().all_styles():
+		var base: Color = style.button_color
+		var ratio: float = StyledButton.contrast(base, StyledButton.label_color_for(base))
+		assert_true(ratio >= 3.0, "%s: contraste %.2f >= 3" % [style.id, ratio])
+
+
+func test_secundarios_legibles_sobre_el_fondo() -> void:
+	for style in _sm().all_styles():
+		var color: Color = StyledButton.secondary_color_for(style)
+		for bg in [style.bg_top, style.bg_bottom]:
+			var ratio: float = StyledButton.contrast(color, bg)
+			assert_true(ratio >= 3.0, "%s: contraste %.2f >= 3 con el fondo" % [style.id, ratio])
+
+
+func test_el_boton_usa_el_color_de_boton_del_estilo() -> void:
+	StyleManager.reset()
+	var button := StyledButton.new()
+	button.text = "Jugar"
+	tree.root.add_child(button)
+	await tree.process_frame
+	var box: StyleBoxFlat = button.get_theme_stylebox("normal")
+	assert_eq(box.bg_color, StyleManager.get_style("neon").button_color, "Neón")
+	StyleManager.set_current_by_id("wood")
+	box = button.get_theme_stylebox("normal")
+	assert_eq(box.bg_color, StyleManager.get_style("wood").button_color, "al cambiar a Madera")
+	button.free()
+	StyleManager.reset()
+
+
+func test_boton_secundario() -> void:
+	StyleManager.reset()
+	var button := StyledButton.new()
+	button.text = "Continuar"
+	button.secondary = true
+	tree.root.add_child(button)
+	await tree.process_frame
+	var base: Color = StyledButton.secondary_color_for(StyleManager.current)
+	var box: StyleBoxFlat = button.get_theme_stylebox("normal")
+	assert_true(box.bg_color.a < 0.2, "fondo casi transparente")
+	assert_eq(box.border_width_left, StyledButton.SECONDARY_BORDER, "con contorno")
+	assert_eq(box.border_color, base, "contorno del color del botón")
+	assert_eq(button.get_theme_color("font_color"), base, "texto del color del botón")
+	var pressed: Array[int] = [0]
+	button.pressed.connect(func() -> void: pressed[0] += 1)
+	button.pressed.emit()
+	assert_eq(pressed[0], 1, "sigue emitiendo pressed")
+	button.free()
+
+
 func test_boton_con_icono() -> void:
 	StyleManager.reset()
 	var plain := StyledButton.new()

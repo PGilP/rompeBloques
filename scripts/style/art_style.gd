@@ -37,6 +37,10 @@ enum Painter { NEON, PASTEL, PIXEL, WOOD, JELLY }
 @export var highlight_color: Color = Color.WHITE
 ## Contorno de los textos flotantes (para que se lean sobre cualquier fondo).
 @export var outline_color: Color = Color.BLACK
+## Color de los botones (StyledButton). Va aparte del acento porque el acento
+## también lo usan la corona, los marcos y los interruptores: así cada estilo
+## puede tener botones que le pegan sin cambiar todo lo demás.
+@export var button_color: Color = Color.WHITE
 
 @export_group("Familias de piezas")
 ## 7 colores. El índice 0 es la familia 1 (punto), el 1 la línea, etc.,

@@ -272,6 +272,56 @@ func test_el_interruptor_de_fantasia_arranca_como_en_el_perfil() -> void:
 	_close()
 
 
+# --- Menú que cabe y botones principal/secundarios (change 14) -------------------
+
+func test_jugar_principal_y_los_demas_secundarios() -> void:
+	await _open()
+	var menu := _menu()
+	assert_false((menu.play_button as StyledButton).secondary, "Jugar es el principal")
+	assert_true((menu.continue_button as StyledButton).secondary, "Continuar es secundario")
+	assert_true((menu.legend_button as StyledButton).secondary, "Leyenda es secundario")
+	_close()
+
+
+func test_el_menu_cabe_en_9_16_con_todo_visible() -> void:
+	StyleManager.reset()
+	SaveService.fantasy_enabled = true
+	SaveService.save_profile()
+	await _open()
+	var menu := _menu()
+	# Como si hubiera partida guardada, y con un notch arriba y barra abajo.
+	menu.continue_button.visible = true
+	menu.apply_safe_insets(Vector4(0.0, 100.0, 0.0, 40.0))
+	await tree.process_frame
+	await tree.process_frame
+	var center: Control = menu.get_node("Center")
+	assert_eq(center.size.y, 1280.0 - 140.0, "el contenedor ocupa la zona segura")
+	var area: Rect2 = center.get_global_rect()
+	var box: Control = menu.get_node("Center/Box")
+	for child in box.get_children():
+		var item := child as Control
+		if item.visible:
+			assert_true(area.encloses(item.get_global_rect()), "%s cabe entero" % item.name)
+	var row_y: float = menu.swatches()[0].global_position.y
+	for swatch in menu.swatches():
+		assert_true(area.encloses(swatch.get_global_rect()), "%s cabe entera" % swatch.style.id)
+		assert_eq(swatch.global_position.y, row_y, "%s en la misma fila" % swatch.style.id)
+	_close()
+
+
+func test_titulo_del_selector_con_el_estilo_elegido() -> void:
+	await _open()
+	var menu := _menu()
+	assert_eq(menu.style_caption.text, "Estilo inicial: Neón", "al abrir")
+	StyleManager.rotation.unlock("wood")
+	_tap(menu.swatches()[3])   # Madera
+	assert_eq(menu.style_caption.text, "Estilo inicial: Madera", "tras elegir Madera")
+	StyleManager.rotation.unlock("pixel")
+	_tap(menu.swatches()[2])   # Pixel art: el título pasa a mayúsculas
+	assert_eq(menu.style_caption.text, "ESTILO INICIAL: PIXEL ART RETRO", "en Pixel art, en mayúsculas")
+	_close()
+
+
 # --- Botón "Leyenda" solo con el modo fantasía (change 13) -----------------------
 
 func test_sin_fantasia_no_se_ve_la_leyenda() -> void:

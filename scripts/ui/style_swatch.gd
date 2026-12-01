@@ -1,7 +1,7 @@
 ## Una casilla del selector de estilo del menú.
 ##
 ## Si el estilo está desbloqueado, muestra una muestra de su aspecto (fondo,
-## tablero y unos bloques dibujados con su propio pintor) y su nombre. Si
+## tablero y unos bloques dibujados con su propio pintor). Si
 ## está bloqueado, muestra un candado y no revela nada de cómo es.
 ## Al tocarla emite "chosen" con el id del estilo; es el menú quien decide
 ## si la selección es válida.
@@ -14,8 +14,9 @@ signal chosen(style_id: String)
 ## Estilo que representa. Lo asigna el menú antes de añadirla al árbol.
 var style: ArtStyle
 
-## Alto reservado para el nombre, debajo de la muestra.
-const NAME_HEIGHT: float = 44.0
+## Lado de la casilla. Las 5 caben en una sola fila del menú (5 × 120 más los
+## huecos), para que todo el menú quepa en una pantalla 9:16.
+const SIDE: float = 120.0
 ## Duración de un latido del brillo de la casilla seleccionada, en segundos.
 const GLOW_PERIOD: float = 1.0
 
@@ -24,12 +25,12 @@ var _glow_time: float = 0.0
 
 ## Control hijo donde se dibuja la muestra. Es un nodo aparte para poder
 ## recortar (clip_contents) las decoraciones del fondo y el halo del Neón sin
-## que invadan la zona del nombre.
+## que se salgan de la casilla.
 var _preview: Control
 
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(190, 190)
+	custom_minimum_size = Vector2(SIDE, SIDE)
 	# STOP: esta casilla recibe los clics y no los deja pasar al fondo.
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
@@ -86,22 +87,11 @@ func glow_level() -> float:
 	return 0.5 + 0.5 * sin(TAU * _glow_time / GLOW_PERIOD)
 
 
+## La muestra ocupa toda la casilla: el nombre ya no va debajo, sino en el
+## título del selector (lo pone el menú).
 func _layout_preview() -> void:
 	_preview.position = Vector2.ZERO
-	_preview.size = Vector2(size.x, maxf(size.y - NAME_HEIGHT, 0.0))
-
-
-## Dibuja solo el nombre; la muestra la dibuja _draw_preview en el hijo.
-func _draw() -> void:
-	if style == null:
-		return
-	var title: String = style.display_name
-	var title_color: Color = StyleManager.current.text_color
-	if is_locked():
-		title = "Bloqueado"
-		title_color = Color(0.7, 0.7, 0.75)
-	draw_string(ThemeDB.fallback_font, Vector2(0, size.y - 12.0), title,
-		HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, title_color)
+	_preview.size = size
 
 
 ## Se ejecuta cuando el hijo "_preview" se pinta (señal "draw").

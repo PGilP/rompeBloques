@@ -46,6 +46,9 @@ const BREATH_PERIOD: float = 1.2
 ## Leyenda del modo fantasía (se crea por código en _ready).
 var legend: FantasyLegend
 @onready var style_grid: GridContainer = %StyleGrid
+## Título del selector, con el nombre del estilo elegido (las muestras ya no
+## llevan el nombre debajo, para que quepan las 5 en una fila).
+@onready var style_caption: Label = %StyleCaption
 
 ## Récord a mostrar (el de la combinación marcada en los interruptores). Lo
 ## fija main.gd antes de añadir la pantalla al árbol, y cambia al moverlos.
@@ -91,6 +94,10 @@ func _ready() -> void:
 		swatch.chosen.connect(_on_style_chosen)
 		style_grid.add_child(swatch)
 		_swatches.append(swatch)
+	# El título se rehace al cambiar de estilo: cambia el nombre y, en Pixel
+	# art, pasa a mayúsculas.
+	StyleManager.style_changed.connect(_update_caption.unbind(1))
+	_update_caption()
 
 	_play_entrance()
 	_start_breathing()
@@ -156,6 +163,13 @@ func _on_style_chosen(style_id: String) -> void:
 	if StyleManager.select_start(style_id):
 		for swatch in _swatches:
 			swatch.refresh()
+		_update_caption()
+
+
+## Pone en el título del selector el nombre del estilo elegido para empezar.
+func _update_caption() -> void:
+	var name_text: String = StyleManager.selected_start.display_name
+	style_caption.text = StyleManager.current.format_text("Estilo inicial: %s" % name_text)
 
 
 ## Se ha movido el interruptor "Girar piezas": se guarda en el perfil y se
