@@ -63,7 +63,7 @@ func _ready() -> void:
 	# Al abrir el menú se ve el estilo seleccionado (la partida pudo haber
 	# cambiado el estilo al vaciar el tablero).
 	StyleManager.apply_selected()
-	best_label.text = "Récord: %d" % best
+	best_label.text = str(best)
 	play_button.pressed.connect(play_pressed.emit)
 	# El interruptor arranca como se dejó la última vez. set_pressed_no_signal
 	# lo cambia sin emitir "toggled", para no guardar el perfil al abrir.
@@ -173,7 +173,7 @@ func _on_fantasy_toggled(enabled: bool) -> void:
 func _mode_changed() -> void:
 	SaveService.save_profile()
 	best = SaveService.best_for(SaveService.rotation_enabled, SaveService.fantasy_enabled)
-	best_label.text = "Récord: %d" % best
+	best_label.text = str(best)
 
 
 ## Botón atrás de Android (o Esc en el PC): si la leyenda está abierta, la

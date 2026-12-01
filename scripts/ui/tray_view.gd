@@ -94,8 +94,25 @@ const SPELL_SLOT: int = GameState.TRAY_SIZE
 ## Parte del ancho de la bandeja que ocupa el hueco mágico.
 const SPELL_AREA_RATIO: float = 0.22
 
+## Radio del círculo del hueco mágico, respecto al lado menor del hueco.
+const SPELL_CIRCLE_RATIO: float = 0.36
+## Latido del aura del hueco mágico: lo que dura un ciclo (segundos).
+const AURA_PERIOD: float = 1.4
+## Sombra bajo las piezas: separación bajo la pieza, alto y opacidad.
+const SHADOW_GAP: float = 10.0
+const SHADOW_HEIGHT: float = 9.0
+const SHADOW_ALPHA: float = 0.22
+
 ## Vista del hechizo del hueco mágico.
 var _spell_view: SpellView
+
+## Fase del latido del aura (0 = apagada, 1 = máximo). La mueve un Tween y
+## cada cambio repinta la bandeja.
+var aura_pulse: float = 0.0:
+	set(value):
+		aura_pulse = value
+		queue_redraw()
+var _aura_tween: Tween
 
 
 func _ready() -> void:
@@ -119,14 +136,66 @@ func _view_for(slot: int) -> Node2D:
 	return _spell_view if slot == SPELL_SLOT else _slot_views[slot]
 
 
-## Marco del hueco mágico, para que se distinga de los huecos de piezas.
+## La bandeja no tiene panel: dibuja una sombra suave bajo cada pieza (para
+## que "floten" sobre el fondo) y el hueco mágico como un círculo.
 func _draw() -> void:
-	if not has_spell_slot():
-		return
-	var frame := slot_rect(SPELL_SLOT).grow(-8.0)
+	for i in _slot_views.size():
+		var view := _slot_views[i]
+		if view.piece != null and view.visible:
+			_draw_shadow(view.position, view.pixel_size(), view.modulate.a)
+	if has_spell_slot():
+		_draw_spell_circle()
+
+
+## Sombra de una pieza: una elipse oscura y transparente bajo su base.
+## "center" es el centro de la pieza y "piece_size" su tamaño en píxeles.
+func _draw_shadow(center: Vector2, piece_size: Vector2, alpha: float) -> void:
+	var shadow_center := center + Vector2(0.0, piece_size.y / 2.0 + SHADOW_GAP)
+	var radius := Vector2(piece_size.x * 0.5, SHADOW_HEIGHT)
+	# Godot no tiene draw_ellipse: se escala un círculo con una transformación.
+	draw_set_transform(shadow_center, 0.0, Vector2(1.0, radius.y / radius.x))
+	draw_circle(Vector2.ZERO, radius.x, Color(0, 0, 0, SHADOW_ALPHA * alpha))
+	draw_set_transform(Vector2.ZERO)
+
+
+## Hueco mágico: un círculo tenue si está vacío; con hechizo, un aura (varios
+## círculos transparentes) cuyo brillo late con aura_pulse.
+func _draw_spell_circle() -> void:
+	var rect := slot_rect(SPELL_SLOT)
+	var center := rect.get_center()
+	var radius: float = minf(rect.size.x, rect.size.y) * SPELL_CIRCLE_RATIO
 	var color: Color = StyleManager.current.accent_color
-	color.a = 0.55
-	draw_rect(frame, color, false, 3.0)
+	if is_aura_active():
+		# Tres anillos de luz hacia fuera, más intensos cuanto más late.
+		for ring in 3:
+			var glow := color
+			glow.a = (0.12 + 0.12 * aura_pulse) * (1.0 - ring / 3.0)
+			draw_circle(center, radius + ring * 7.0 + aura_pulse * 5.0, glow)
+		color.a = 0.9
+	else:
+		color.a = 0.35
+	draw_arc(center, radius, 0.0, TAU, 48, color, 3.0, true)
+
+
+## El aura del hueco mágico está encendida (late) si guarda un hechizo.
+func is_aura_active() -> bool:
+	return has_spell_slot() and not state.fantasy.spell.is_empty()
+
+
+## Enciende o apaga el latido del aura según haya hechizo o no.
+func _update_aura() -> void:
+	var active: bool = is_aura_active()
+	if active and _aura_tween == null:
+		# Late para siempre: de 0 a 1 y vuelta, cada AURA_PERIOD segundos.
+		_aura_tween = create_tween().set_loops()
+		_aura_tween.tween_property(self, "aura_pulse", 1.0, AURA_PERIOD / 2.0) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_aura_tween.tween_property(self, "aura_pulse", 0.0, AURA_PERIOD / 2.0) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	elif not active and _aura_tween != null:
+		_aura_tween.kill()
+		_aura_tween = null
+		aura_pulse = 0.0
 
 
 ## Vuelve a leer la bandeja del estado, recoloca las piezas y atenúa las que
@@ -148,7 +217,7 @@ func refresh() -> void:
 	_spell_view.vertical = has_spell_slot() and state.fantasy.ray_vertical
 	_spell_view.visible = not spell.is_empty() and _drag_slot != SPELL_SLOT and _returning_slot != SPELL_SLOT
 	_spell_view.modulate.a = 1.0 if state != null and state.spell_usable() else DIMMED_ALPHA
-	queue_redraw()   # el marco del hueco mágico aparece o desaparece con el modo
+	_update_aura()
 	_layout()
 
 
@@ -216,6 +285,8 @@ func _layout() -> void:
 			minf(spell_rect.size.x, spell_rect.size.y) * 0.7)
 		_spell_view.draw_offset = -_spell_view.pixel_size() / 2.0
 		_spell_view.position = spell_rect.get_center()
+	# Las sombras y el círculo mágico dependen de dónde quedan las piezas.
+	queue_redraw()
 
 
 ## _input recibe todos los eventos de entrada (toques, arrastres...) antes

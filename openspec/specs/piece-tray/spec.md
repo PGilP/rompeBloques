@@ -7,11 +7,19 @@ Define la bandeja de 3 piezas y cómo el jugador arrastra y suelta las piezas so
 ## Requirements
 
 ### Requirement: Bandeja de tres huecos
-La bandeja SHALL mostrar debajo del tablero tres huecos, cada uno con una pieza de la tanda actual o vacío si esa pieza ya se colocó. Las piezas SHALL mostrarse a menor tamaño que en el tablero.
+La bandeja SHALL mostrar debajo del tablero tres huecos, cada uno con una pieza de la tanda actual o vacío si esa pieza ya se colocó. Las piezas SHALL mostrarse a menor tamaño que en el tablero, directamente sobre el fondo (sin panel) y con una sombra suave debajo. En el modo fantasía, la bandeja SHALL mostrar además el hueco mágico como un círculo, distinguible de los otros tres, con su hechizo o vacío; cuando guarda un hechizo, el círculo SHALL tener un aura que late.
 
 #### Scenario: Inicio de tanda
 - **WHEN** llega una tanda nueva
 - **THEN** los tres huecos muestran una pieza cada uno
+
+#### Scenario: Bandeja de fantasía
+- **WHEN** empieza una partida de fantasía
+- **THEN** la bandeja muestra los tres huecos de piezas y el hueco mágico vacío, como un círculo tenue
+
+#### Scenario: Hechizo guardado
+- **WHEN** el hueco mágico guarda un hechizo
+- **THEN** el círculo muestra el hechizo y un aura que late
 
 ### Requirement: Arrastrar una pieza
 Cuando el jugador toca una pieza de la bandeja y desplaza el dedo, la pieza SHALL ampliarse al tamaño de las celdas del tablero y seguir al dedo, desplazada hacia arriba para que el dedo no la tape. Mientras el dedo no se desplace, la pieza SHALL quedarse en su hueco sin moverse ni ampliarse. Esto se aplica en los dos modos.
@@ -80,8 +88,12 @@ Cuando se hayan colocado las 3 piezas de la tanda, la bandeja SHALL llenarse con
 - **THEN** aparecen 3 piezas nuevas en los tres huecos
 
 ### Requirement: Una pieza a la vez
-Solo SHALL poder arrastrarse una pieza a la vez. Los toques de otros dedos mientras se arrastra SHALL ignorarse.
+Solo SHALL poder arrastrarse una pieza a la vez. Los toques de otros dedos mientras se arrastra SHALL ignorarse. En el modo fantasía, el hechizo del hueco mágico cuenta como una pieza más a estos efectos.
 
 #### Scenario: Segundo dedo
 - **WHEN** el jugador arrastra una pieza y toca otra con un segundo dedo
 - **THEN** la segunda pieza no se mueve y la primera sigue al primer dedo
+
+#### Scenario: Hechizo con un segundo dedo
+- **WHEN** el jugador arrastra una pieza y toca el hechizo del hueco mágico con un segundo dedo
+- **THEN** el hechizo no se mueve

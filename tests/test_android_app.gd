@@ -153,15 +153,30 @@ func test_la_partida_baja_el_marcador_con_un_notch_simulado() -> void:
 	await _open_game()
 	var game: GameController = _main.current_screen
 	await tree.process_frame
-	var hud: Control = game.get_node("Margin/Layout/HudArea")
-	var before: float = hud.get_global_rect().position.y
+	var top: Control = game.get_node("Margin/Layout/TopBar")
+	var before: float = top.get_global_rect().position.y
 	# Notch de 120 px de diseño arriba.
 	game.apply_safe_insets(Vector4(0.0, 120.0, 0.0, 0.0))
 	await tree.process_frame
 	await tree.process_frame
-	var after: float = hud.get_global_rect().position.y
-	assert_true(after >= 120.0, "el marcador queda por debajo del notch")
-	assert_true(after > before, "el marcador baja")
+	var after: float = top.get_global_rect().position.y
+	assert_true(after >= 120.0, "la cabecera queda por debajo del notch")
+	assert_true(after > before, "la cabecera baja")
+	var pause: Rect2 = game.pause_button.get_global_rect()
+	assert_true(pause.position.y >= 120.0, "la pausa queda por debajo del notch")
+	# Un toque en el centro de la pausa la abre.
+	var touch := InputEventMouseButton.new()
+	touch.button_index = MOUSE_BUTTON_LEFT
+	touch.position = pause.get_center()
+	touch.global_position = pause.get_center()
+	touch.pressed = true
+	tree.root.push_input(touch, true)
+	var release: InputEventMouseButton = touch.duplicate()
+	release.pressed = false
+	tree.root.push_input(release, true)
+	await tree.process_frame
+	await tree.process_frame
+	assert_true(game.pause_layer.visible, "la pausa se puede tocar")
 	_close()
 
 

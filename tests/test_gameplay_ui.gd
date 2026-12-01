@@ -197,7 +197,7 @@ func test_fin_de_partida_y_jugar_otra_vez() -> void:
 	assert_false(_tray_view().is_dragging(), "piezas bloqueadas")
 	await _touch(0, _slot_center(1), false)
 
-	var button: Button = _main.get_node("GameOverLayer/Center/Box/PlayAgainButton")
+	var button: Button = _main.get_node("%PlayAgainButton")
 	button.pressed.emit()
 	await tree.process_frame
 	assert_false(layer.visible, "se oculta la pantalla de fin")
@@ -212,8 +212,96 @@ func test_marcador_se_actualiza_al_colocar() -> void:
 	await _open(["t_down", "dot", "dot"])
 	assert_eq(_label("ScoreValue").text, "0")
 	await _drag_to(0, Vector2i(0, 0))
+	# La puntuación cuenta hasta el valor nuevo: al terminar se ve entera.
+	await tree.create_timer(HudView.COUNT_TIME + 0.1).timeout
 	assert_eq(_label("ScoreValue").text, "4")
 	assert_eq(_label("BestValue").text, "4")
+	_close()
+
+
+func test_la_puntuacion_cuenta_y_salta() -> void:
+	await _open(["dot", "dot", "dot"])
+	_state().score_changed.emit(100, 100, 0)
+	await tree.create_timer(HudView.COUNT_TIME + 0.1).timeout
+	assert_eq(_label("ScoreValue").text, "100")
+	_state().score_changed.emit(150, 150, 0)
+	await tree.create_timer(HudView.COUNT_TIME / 2.0).timeout
+	var middle: int = int(_label("ScoreValue").text)
+	assert_true(middle > 100 and middle < 150, "a mitad cuenta por un valor intermedio (%d)" % middle)
+	assert_true(_label("ScoreValue").scale.x > 1.0, "da un salto")
+	await tree.create_timer(HudView.COUNT_TIME).timeout
+	assert_eq(_label("ScoreValue").text, "150", "al terminar, el valor final")
+	assert_eq(_label("ScoreValue").scale, Vector2.ONE, "y vuelve a su tamaño")
+	_close()
+
+
+func test_salto_proporcional_a_los_puntos() -> void:
+	await _open(["dot", "dot", "dot"])
+	var hud: HudView = _main.hud_view
+	_state().score_changed.emit(10, 10, 0)
+	var small: float = hud.last_pop_scale
+	_state().score_changed.emit(210, 210, 0)
+	var big: float = hud.last_pop_scale
+	assert_true(big > small, "+200 salta más que +10")
+	_close()
+
+
+func test_seguir_jugando_mientras_cuenta() -> void:
+	await _open(["dot", "dot", "dot"])
+	_state().score_changed.emit(100, 100, 0)
+	# Antes de que termine de contar, otra jugada.
+	await tree.process_frame
+	_state().score_changed.emit(300, 300, 0)
+	await tree.create_timer(HudView.COUNT_TIME + 0.1).timeout
+	assert_eq(_label("ScoreValue").text, "300", "sigue contando hasta la puntuación final")
+	_close()
+
+
+func test_corona_al_batir_el_record() -> void:
+	await _open(["dot", "dot", "dot"])
+	var hud: HudView = _main.hud_view
+	hud.begin(1000)
+	_state().score_changed.emit(900, 1000, 0)
+	assert_false(hud.crowned, "sin batir el récord no hay corona")
+	_state().score_changed.emit(1050, 1050, 0)
+	await tree.create_timer(0.6).timeout
+	assert_true(hud.crowned, "al pasar de 1000 se bate el récord")
+	assert_eq(hud.score_crown.modulate.a, 1.0, "la corona se ve junto a la puntuación")
+	assert_eq(hud.best_icon.modulate, Color.WHITE, "el destello de la cabecera termina")
+	_close()
+
+
+func test_sin_corona_con_record_0() -> void:
+	await _open(["dot", "dot", "dot"])
+	var hud: HudView = _main.hud_view
+	hud.begin(0)
+	_state().score_changed.emit(40, 40, 0)
+	await tree.create_timer(0.6).timeout
+	assert_false(hud.crowned, "con récord 0 no sale la corona")
+	assert_eq(hud.score_crown.modulate.a, 0.0)
+	_close()
+
+
+func test_partida_nueva_quita_la_corona() -> void:
+	await _open(["dot", "dot", "dot"])
+	var hud: HudView = _main.hud_view
+	hud.begin(100)
+	_state().score_changed.emit(150, 150, 0)
+	await tree.create_timer(0.6).timeout
+	assert_true(hud.crowned)
+	_main.start_new_game()
+	assert_false(hud.crowned, "partida nueva: sin corona")
+	assert_eq(hud.score_crown.modulate.a, 0.0)
+	assert_eq(_label("ScoreValue").text, "0")
+	_close()
+
+
+func test_partida_nueva_pone_0_de_golpe() -> void:
+	await _open(["dot", "dot", "dot"])
+	_state().score_changed.emit(500, 500, 0)
+	await tree.create_timer(HudView.COUNT_TIME + 0.1).timeout
+	_main.start_new_game()
+	assert_eq(_label("ScoreValue").text, "0", "al empezar otra partida, 0 al momento")
 	_close()
 
 
@@ -240,13 +328,29 @@ func test_superar_el_record_en_pantalla() -> void:
 	_close()
 
 
+func test_record_con_corona_sin_la_palabra() -> void:
+	await _open(["dot", "dot", "dot"])
+	var best_icon: IconView = _main.get_node("%BestIcon")
+	assert_eq(best_icon.icon_id, "crown", "el récord lleva la corona")
+	assert_true(best_icon.is_visible_in_tree())
+	# En la pantalla de juego ya no aparece la palabra "Récord" en la cabecera.
+	for node in _main.get_node("%TopBar").find_children("*", "Label", true, false):
+		assert_false((node as Label).text.to_lower().contains("récord"), "sin la palabra Récord")
+	_close()
+
+
 func test_fin_de_partida_con_nuevo_record() -> void:
 	await _open(["dot", "square3", ""])
 	_fill_leaving_diagonal(_board())
 	await _drag_to(0, Vector2i(0, 0))
 	assert_true(_label("NewBestLabel").visible, "aviso de nuevo récord")
-	assert_eq(_label("FinalScoreLabel").text, "1")
-	assert_eq(_label("FinalBestLabel").text, "Récord: 1")
+	await tree.create_timer(GameController.CARD_TIME + GameController.FINAL_COUNT_TIME + 0.2).timeout
+	assert_eq(_label("FinalScoreLabel").text, "1", "la puntuación termina de contar")
+	assert_eq(_label("FinalBestLabel").text, "1", "el récord junto a la corona")
+	var crown: IconView = _main.final_crown
+	assert_eq(crown.icon_id, "crown")
+	assert_eq(crown.scale, Vector2.ONE, "la corona se asienta")
+	assert_eq(crown.modulate, Color.WHITE, "y termina el destello")
 	_close()
 
 
@@ -257,8 +361,13 @@ func test_fin_de_partida_sin_nuevo_record() -> void:
 	_fill_leaving_diagonal(_board())
 	await _drag_to(0, Vector2i(0, 0))
 	assert_false(_label("NewBestLabel").visible, "sin aviso")
+	assert_eq(_main.final_crown.scale, Vector2.ONE, "sin récord, la corona no cae")
+	assert_true(_main.game_over_card is StyledPanel, "el fin de partida es una tarjeta")
+	assert_eq(_main.play_again_button.icon_id, "replay", "Jugar otra vez con flecha circular")
+	assert_eq(_main.game_over_menu_button.icon_id, "home", "Menú con la casa")
+	await tree.create_timer(GameController.CARD_TIME + GameController.FINAL_COUNT_TIME + 0.2).timeout
 	assert_eq(_label("FinalScoreLabel").text, "1")
-	assert_eq(_label("FinalBestLabel").text, "Récord: 5000")
+	assert_eq(_label("FinalBestLabel").text, "5000", "la corona con el récord")
 	_close()
 
 
@@ -405,6 +514,21 @@ func test_el_tablero_dibuja_criaturas_piedra_y_runas() -> void:
 		_state().board_changed.emit()
 		await tree.process_frame
 	# Si algo fallara al dibujar, el ejecutor lo contaría como error.
+	_close()
+
+
+func test_aura_del_hueco_magico() -> void:
+	await _open_fantasy(["dot", "dot", "dot"])
+	assert_false(_tray_view().is_aura_active(), "sin hechizo, el círculo no late")
+	_state().fantasy.spell = FantasyState.BOMB
+	_state().tray_changed.emit()
+	await tree.create_timer(TrayView.AURA_PERIOD / 2.0).timeout
+	assert_true(_tray_view().is_aura_active(), "con hechizo, el aura está encendida")
+	assert_true(_tray_view().aura_pulse > 0.0, "y late")
+	_state().fantasy.spell = ""
+	_state().tray_changed.emit()
+	assert_false(_tray_view().is_aura_active(), "al gastarlo, se apaga")
+	assert_eq(_tray_view().aura_pulse, 0.0)
 	_close()
 
 

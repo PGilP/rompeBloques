@@ -14,7 +14,7 @@ El tablero SHALL tener 8 filas y 8 columnas, y SHALL estar vacío al empezar una
 - **THEN** las 64 celdas del tablero están vacías
 
 ### Requirement: Colocación válida
-Una pieza SHALL poder colocarse en una posición solo si todas sus celdas caen dentro del tablero y sobre celdas vacías.
+Una pieza SHALL poder colocarse en una posición solo si todas sus celdas caen dentro del tablero y sobre celdas vacías. Las celdas con criatura o piedra SHALL contar como ocupadas. Los hechizos del modo fantasía siguen sus propias reglas de colocación (ver la capacidad `fantasy-spells`).
 
 #### Scenario: Posición libre
 - **WHEN** el jugador suelta una pieza en una posición donde todas sus celdas caen sobre celdas vacías del tablero
@@ -28,8 +28,12 @@ Una pieza SHALL poder colocarse en una posición solo si todas sus celdas caen d
 - **WHEN** el jugador suelta una pieza en una posición donde al menos una de sus celdas queda fuera del tablero
 - **THEN** la pieza no se coloca y el tablero no cambia
 
+#### Scenario: Sobre una criatura
+- **WHEN** en el modo fantasía el jugador suelta una pieza con una de sus celdas sobre un Limo
+- **THEN** la pieza no se coloca y el tablero no cambia
+
 ### Requirement: Eliminación de filas y columnas completas
-Tras colocar una pieza, toda fila y toda columna con sus 8 celdas ocupadas SHALL eliminarse a la vez, dejando vacías sus celdas. El resto de celdas no se mueve.
+Tras colocar una pieza, toda fila y toda columna con sus 8 celdas ocupadas SHALL eliminarse a la vez, dejando vacías sus celdas. Las celdas con criatura o piedra que aguantan más de un golpe SHALL recibir un golpe en vez de vaciarse. El resto de celdas no se mueve.
 
 #### Scenario: Una fila completa
 - **WHEN** una pieza completa la fila 3
@@ -46,6 +50,10 @@ Tras colocar una pieza, toda fila y toda columna con sus 8 celdas ocupadas SHALL
 #### Scenario: Sin líneas completas
 - **WHEN** una pieza se coloca sin completar ninguna fila ni columna
 - **THEN** no se elimina ninguna celda
+
+#### Scenario: Fila con un Golem
+- **WHEN** en el modo fantasía una pieza completa una fila que contiene un Golem intacto
+- **THEN** se vacían las otras 7 celdas y el Golem se queda en su celda, agrietado
 
 ### Requirement: Sin gravedad
 Las celdas ocupadas SHALL permanecer en su posición hasta que se eliminen. Nunca caen ni se desplazan.

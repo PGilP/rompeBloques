@@ -20,7 +20,44 @@ func test_reabrir_tras_un_record_muestra_el_record() -> void:
 	SaveService.update_best(2400)
 	_reopen_app()
 	await _open_keeping_state()
-	assert_eq(_menu().best_label.text, "Récord: 2400")
+	assert_eq(_menu().best_label.text, "2400")
+	_close()
+
+
+func test_continuar_una_partida_que_batio_el_record_muestra_la_corona() -> void:
+	_save_profile(500, 0, false)
+	await _play()
+	# La partida bate el récord (500) y se sale al menú: se guarda.
+	_game().state.score.score = 800
+	_game().state.score.best = 800
+	SaveService.update_best(800)
+	_game().exit_button.pressed.emit()
+	await tree.process_frame
+	_reopen_app()
+	await _open_keeping_state()
+	_menu().continue_button.pressed.emit()
+	await tree.process_frame
+	await tree.process_frame
+	assert_eq(_game().state.score.score, 800)
+	assert_true(_game().hud_view.crowned, "ya había batido el récord: la corona sale desde el principio")
+	assert_eq(_game().hud_view.score_crown.modulate.a, 1.0)
+	assert_eq(_game().hud_view.score_value.text, "800", "la puntuación guardada se pone de golpe")
+	_close()
+
+
+func test_continuar_una_partida_sin_record_no_muestra_la_corona() -> void:
+	_save_profile(5000, 0, false)
+	await _play()
+	_game().state.score.score = 800
+	_game().exit_button.pressed.emit()
+	await tree.process_frame
+	_reopen_app()
+	await _open_keeping_state()
+	_menu().continue_button.pressed.emit()
+	await tree.process_frame
+	await tree.process_frame
+	assert_eq(_game().state.score.score, 800)
+	assert_false(_game().hud_view.crowned, "por debajo del récord: sin corona")
 	_close()
 
 
@@ -132,7 +169,7 @@ func test_partida_con_giro_usa_y_actualiza_solo_su_record() -> void:
 	_game().state.score.score = 899
 	_end_game()   # +1 punto: 900
 	assert_true(_game().game_over_layer.visible)
-	assert_eq(_game().final_best_label.text, "Récord: 900")
+	assert_eq(_game().final_best_label.text, "900")
 	assert_true(_game().new_best_label.visible, "¡Nuevo récord! en el modo con giro")
 	assert_eq(SaveService.bests["rotation"], 900, "sube el récord con giro")
 	assert_eq(SaveService.bests["classic"], 2000, "el récord clásico no cambia")
@@ -187,7 +224,7 @@ func test_perder_y_reabrir_no_ofrece_continuar() -> void:
 	_reopen_app()
 	await _open_keeping_state()
 	assert_false(_menu().continue_button.visible)
-	assert_eq(_menu().best_label.text, "Récord: %d" % best, "el récord sí se conserva")
+	assert_eq(_menu().best_label.text, str(best), "el récord sí se conserva")
 	_close()
 
 
@@ -209,7 +246,7 @@ func test_partida_corrupta_abre_el_menu_sin_continuar_y_conserva_todo() -> void:
 	await _open_keeping_state()
 	assert_true(_main.current_screen is MenuController, "la app abre el menú")
 	assert_false(_menu().continue_button.visible)
-	assert_eq(_menu().best_label.text, "Récord: 2400")
+	assert_eq(_menu().best_label.text, "2400")
 	assert_true(StyleManager.is_unlocked("wood"))
 	assert_eq(StyleManager.selected_start.id, "wood")
 	_close()
@@ -245,7 +282,7 @@ func test_si_la_partida_falla_al_continuar_se_empieza_una_nueva() -> void:
 func test_perfil_corrupto_abre_con_record_0_y_solo_neon() -> void:
 	_write_raw(SaveService.profile_path(), "[[[")
 	await _open_keeping_state()
-	assert_eq(_menu().best_label.text, "Récord: 0")
+	assert_eq(_menu().best_label.text, "0")
 	assert_true(StyleManager.is_unlocked("neon"))
 	for id in ["pastel", "pixel", "wood", "jelly"]:
 		assert_false(StyleManager.is_unlocked(id), id)
@@ -261,7 +298,7 @@ func test_perfil_corrupto_no_afecta_a_la_partida_guardada() -> void:
 	_write_raw(SaveService.profile_path(), "basura")
 	_reopen_app()
 	await _open_keeping_state()
-	assert_eq(_menu().best_label.text, "Récord: 0")
+	assert_eq(_menu().best_label.text, "0")
 	assert_true(_menu().continue_button.visible, "la partida sigue disponible")
 	_menu().continue_button.pressed.emit()
 	await tree.process_frame

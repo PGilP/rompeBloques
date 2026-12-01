@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/game_controller.gd" id="1_controller"]
 [ext_resource type="Script" path="res://scripts/ui/board_view.gd" id="2_board"]
@@ -11,6 +11,7 @@
 [ext_resource type="Script" path="res://scripts/ui/styled_button.gd" id="9_button"]
 [ext_resource type="Script" path="res://scripts/ui/style_transition.gd" id="10_transition"]
 [ext_resource type="Script" path="res://scripts/ui/first_time_layer.gd" id="11_first"]
+[ext_resource type="Script" path="res://scripts/ui/icon_view.gd" id="12_icon"]
 
 ; Pantalla de juego (antes era main.tscn). Los colores ya no están en la
 ; escena: los fondos, paneles, textos y botones se pintan con el estilo
@@ -52,69 +53,89 @@ theme_override_constants/margin_bottom = 24
 layout_mode = 2
 theme_override_constants/separation = 16
 
-[node name="HudArea" type="PanelContainer" parent="Margin/Layout"]
-custom_minimum_size = Vector2(0, 160)
+; Cabecera, sin panel: la corona con el récord a la izquierda y la pausa a la
+; derecha. Está dentro de Margin, así que respeta el notch (apply_safe_insets).
+[node name="TopBar" type="HBoxContainer" parent="Margin/Layout"]
+unique_name_in_owner = true
 layout_mode = 2
-script = ExtResource("8_panel")
+theme_override_constants/separation = 10
 
-[node name="Hud" type="HBoxContainer" parent="Margin/Layout/HudArea"]
+[node name="BestIcon" type="Control" parent="Margin/Layout/TopBar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(56, 56)
 layout_mode = 2
-script = ExtResource("4_hud")
+size_flags_vertical = 4
+script = ExtResource("12_icon")
 
-[node name="BestBox" type="VBoxContainer" parent="Margin/Layout/HudArea/Hud"]
-layout_mode = 2
-size_flags_horizontal = 3
-alignment = 1
-
-[node name="BestCaption" type="Label" parent="Margin/Layout/HudArea/Hud/BestBox"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 24
-text = "RÉCORD"
-horizontal_alignment = 1
-script = ExtResource("7_label")
-role = 1
-follow_uppercase = true
-
-[node name="BestValue" type="Label" parent="Margin/Layout/HudArea/Hud/BestBox"]
+[node name="BestValue" type="Label" parent="Margin/Layout/TopBar"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 40
 text = "0"
-horizontal_alignment = 1
+vertical_alignment = 1
 script = ExtResource("7_label")
 role = 1
 
-[node name="ScoreValue" type="Label" parent="Margin/Layout/HudArea/Hud"]
-unique_name_in_owner = true
+; Hueco que empuja la pausa al otro lado.
+[node name="Spacer" type="Control" parent="Margin/Layout/TopBar"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 80
+mouse_filter = 2
+
+; Botón de pausa (solo icono): abre la tarjeta de pausa.
+[node name="PauseButton" type="Button" parent="Margin/Layout/TopBar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(80, 80)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 40
+script = ExtResource("9_button")
+icon_id = "pause"
+
+; Puntuación actual, grande y justo encima del tablero, con la racha debajo.
+[node name="Hud" type="VBoxContainer" parent="Margin/Layout"]
+layout_mode = 2
+theme_override_constants/separation = -18
+script = ExtResource("4_hud")
+
+; La corona de la izquierda solo se ve al batir el récord; el hueco de la
+; derecha mide lo mismo, para que el número quede siempre centrado.
+[node name="ScoreRow" type="HBoxContainer" parent="Margin/Layout/Hud"]
+layout_mode = 2
+alignment = 1
+
+[node name="ScoreCrown" type="Control" parent="Margin/Layout/Hud/ScoreRow"]
+unique_name_in_owner = true
+modulate = Color(1, 1, 1, 0)
+custom_minimum_size = Vector2(64, 64)
+layout_mode = 2
+size_flags_vertical = 4
+script = ExtResource("12_icon")
+
+[node name="ScoreValue" type="Label" parent="Margin/Layout/Hud/ScoreRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 88
 text = "0"
 horizontal_alignment = 1
 vertical_alignment = 1
 script = ExtResource("7_label")
 
-[node name="StreakValue" type="Label" parent="Margin/Layout/HudArea/Hud"]
+[node name="ScoreBalance" type="Control" parent="Margin/Layout/Hud/ScoreRow"]
+custom_minimum_size = Vector2(64, 64)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="StreakValue" type="Label" parent="Margin/Layout/Hud"]
 unique_name_in_owner = true
 modulate = Color(1, 1, 1, 0)
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 56
+theme_override_font_sizes/font_size = 40
 text = "x2"
 horizontal_alignment = 1
 vertical_alignment = 1
 script = ExtResource("7_label")
 role = 2
-
-; Botón de pausa: abre la capa de pausa (Seguir jugando / Salir al menú).
-[node name="PauseButton" type="Button" parent="Margin/Layout/HudArea/Hud"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(96, 96)
-layout_mode = 2
-size_flags_vertical = 4
-theme_override_font_sizes/font_size = 40
-text = "II"
-script = ExtResource("9_button")
 
 [node name="BoardArea" type="AspectRatioContainer" parent="Margin/Layout"]
 layout_mode = 2
@@ -124,13 +145,19 @@ size_flags_vertical = 3
 layout_mode = 2
 script = ExtResource("2_board")
 
-[node name="TrayArea" type="PanelContainer" parent="Margin/Layout"]
+; Bandeja sin panel: las piezas flotan sobre el fondo (TrayView dibuja una
+; sombra suave bajo cada una).
+[node name="TrayArea" type="Control" parent="Margin/Layout"]
 custom_minimum_size = Vector2(0, 260)
 layout_mode = 2
-script = ExtResource("8_panel")
 
 [node name="TrayView" type="Control" parent="Margin/Layout/TrayArea"]
-layout_mode = 2
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 script = ExtResource("3_tray")
 
 ; Capa de la transición entre estilos (foto de la pantalla que se desvanece).
@@ -174,64 +201,86 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Box" type="VBoxContainer" parent="GameOverLayer/Center"]
+; Tarjeta de fin de partida: aparece con un fundido y un pequeño zoom; la
+; puntuación cuenta desde 0 (game_controller.gd).
+[node name="GameOverCard" type="PanelContainer" parent="GameOverLayer/Center"]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 40
+script = ExtResource("8_panel")
+padding = 40
 
-[node name="Title" type="Label" parent="GameOverLayer/Center/Box"]
+[node name="Box" type="VBoxContainer" parent="GameOverLayer/Center/GameOverCard"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 64
+theme_override_constants/separation = 24
+
+[node name="Title" type="Label" parent="GameOverLayer/Center/GameOverCard/Box"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 56
 text = "¡Fin de la partida!"
 horizontal_alignment = 1
 script = ExtResource("7_label")
-role = 3
 follow_uppercase = true
 
-[node name="NewBestLabel" type="Label" parent="GameOverLayer/Center/Box"]
+[node name="FinalScoreLabel" type="Label" parent="GameOverLayer/Center/GameOverCard/Box"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 48
+theme_override_font_sizes/font_size = 104
+text = "0"
+horizontal_alignment = 1
+script = ExtResource("7_label")
+
+; El récord con la corona (que cae con un destello si es nuevo récord).
+[node name="BestRow" type="HBoxContainer" parent="GameOverLayer/Center/GameOverCard/Box"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="FinalCrown" type="Control" parent="GameOverLayer/Center/GameOverCard/Box/BestRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(56, 56)
+layout_mode = 2
+size_flags_vertical = 4
+script = ExtResource("12_icon")
+
+[node name="FinalBestLabel" type="Label" parent="GameOverLayer/Center/GameOverCard/Box/BestRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 44
+text = "0"
+vertical_alignment = 1
+script = ExtResource("7_label")
+role = 1
+
+[node name="NewBestLabel" type="Label" parent="GameOverLayer/Center/GameOverCard/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 44
 text = "¡Nuevo récord!"
 horizontal_alignment = 1
 script = ExtResource("7_label")
 role = 1
 follow_uppercase = true
 
-[node name="FinalScoreLabel" type="Label" parent="GameOverLayer/Center/Box"]
+[node name="PlayAgainButton" type="Button" parent="GameOverLayer/Center/GameOverCard/Box"]
 unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 96
-text = "0"
-horizontal_alignment = 1
-script = ExtResource("7_label")
-role = 3
-
-[node name="FinalBestLabel" type="Label" parent="GameOverLayer/Center/Box"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 36
-text = "Récord: 0"
-horizontal_alignment = 1
-script = ExtResource("7_label")
-role = 1
-
-[node name="PlayAgainButton" type="Button" parent="GameOverLayer/Center/Box"]
-custom_minimum_size = Vector2(420, 110)
+custom_minimum_size = Vector2(460, 110)
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 44
 text = "Jugar otra vez"
 script = ExtResource("9_button")
+icon_id = "replay"
 
 ; Vuelve al menú principal desde el fin de partida.
-[node name="MenuButton" type="Button" parent="GameOverLayer/Center/Box"]
+[node name="MenuButton" type="Button" parent="GameOverLayer/Center/GameOverCard/Box"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(420, 110)
+custom_minimum_size = Vector2(460, 110)
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 44
 text = "Menú"
 script = ExtResource("9_button")
+icon_id = "home"
 
 ; Tarjetas de la primera vez del modo fantasía (criaturas, hechizos y runas).
 ; Su contenido lo crea first_time_layer.gd. Va bajo la pausa para que la pausa
@@ -277,43 +326,61 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Box" type="VBoxContainer" parent="PauseLayer/Center"]
+; Tarjeta de la pausa: aparece con un fundido y un pequeño zoom (game_controller.gd).
+[node name="PauseCard" type="PanelContainer" parent="PauseLayer/Center"]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 40
+script = ExtResource("8_panel")
+padding = 40
 
-[node name="Title" type="Label" parent="PauseLayer/Center/Box"]
+[node name="Box" type="VBoxContainer" parent="PauseLayer/Center/PauseCard"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 72
+theme_override_constants/separation = 28
+
+[node name="Title" type="Label" parent="PauseLayer/Center/PauseCard/Box"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 64
 text = "Pausa"
 horizontal_alignment = 1
 script = ExtResource("7_label")
-role = 3
 follow_uppercase = true
 
-[node name="ResumeButton" type="Button" parent="PauseLayer/Center/Box"]
+; Puntuación de la partida en pausa.
+[node name="PauseScoreLabel" type="Label" parent="PauseLayer/Center/PauseCard/Box"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(420, 110)
+layout_mode = 2
+theme_override_font_sizes/font_size = 72
+text = "0"
+horizontal_alignment = 1
+script = ExtResource("7_label")
+
+[node name="ResumeButton" type="Button" parent="PauseLayer/Center/PauseCard/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(460, 110)
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 44
 text = "Seguir jugando"
 script = ExtResource("9_button")
+icon_id = "play"
 
 ; Solo en las partidas de fantasía: abre la leyenda (la crea game_controller.gd).
-[node name="LegendButton" type="Button" parent="PauseLayer/Center/Box"]
+[node name="LegendButton" type="Button" parent="PauseLayer/Center/PauseCard/Box"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(420, 110)
+custom_minimum_size = Vector2(460, 110)
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 44
 text = "Leyenda"
 script = ExtResource("9_button")
+icon_id = "book"
 
-[node name="ExitButton" type="Button" parent="PauseLayer/Center/Box"]
+[node name="ExitButton" type="Button" parent="PauseLayer/Center/PauseCard/Box"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(420, 110)
+custom_minimum_size = Vector2(460, 110)
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 44
 text = "Salir al menú"
 script = ExtResource("9_button")
+icon_id = "home"

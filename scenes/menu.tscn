@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/menu_controller.gd" id="1_menu"]
 [ext_resource type="Script" path="res://scripts/ui/style_background.gd" id="2_bg"]
@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://scripts/ui/menu_logo.gd" id="5_logo"]
 [ext_resource type="Script" path="res://scripts/ui/block_rain.gd" id="6_rain"]
 [ext_resource type="Script" path="res://scripts/ui/styled_switch.gd" id="7_switch"]
+[ext_resource type="Script" path="res://scripts/ui/icon_view.gd" id="8_icon"]
 
 ; Menú principal: nombre, récord, botones Continuar y Jugar y selector de estilo inicial.
 [node name="Menu" type="Control"]
@@ -59,12 +60,25 @@ layout_mode = 2
 mouse_filter = 2
 script = ExtResource("5_logo")
 
-[node name="BestLabel" type="Label" parent="Center/Box"]
+; Récord de la combinación de modos marcada: la corona y el número.
+[node name="BestRow" type="HBoxContainer" parent="Center/Box"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="BestIcon" type="Control" parent="Center/Box/BestRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(60, 60)
+layout_mode = 2
+size_flags_vertical = 4
+script = ExtResource("8_icon")
+
+[node name="BestLabel" type="Label" parent="Center/Box/BestRow"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 44
-text = "Récord: 0"
-horizontal_alignment = 1
+theme_override_font_sizes/font_size = 48
+text = "0"
+vertical_alignment = 1
 script = ExtResource("3_label")
 role = 1
 

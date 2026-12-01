@@ -66,7 +66,7 @@ Las celdas eliminadas SHALL desaparecer con una animación de como máximo 0,5 s
 - **THEN** puede arrastrarla y las celdas eliminadas ya cuentan como libres
 
 ### Requirement: Textos flotantes
-Al eliminar líneas SHALL mostrarse brevemente sobre el tablero un texto con los puntos ganados. SHALL añadirse "¡Combo xN!" si la racha es 2 o más, y "¡Tablero limpio!" si el tablero quedó vacío.
+Al eliminar líneas SHALL mostrarse brevemente sobre el tablero un texto con los puntos ganados. SHALL añadirse "¡Combo xN!" si la racha es 2 o más, y "¡Tablero limpio!" si el tablero quedó vacío. En el modo fantasía, los puntos de criaturas, de Cofres y de hechizos sobrantes SHALL mostrarse también como texto flotante, junto a la celda que los ha dado.
 
 #### Scenario: Línea con racha
 - **WHEN** una colocación elimina una línea y la racha pasa a 3
@@ -77,8 +77,12 @@ Al eliminar líneas SHALL mostrarse brevemente sobre el tablero un texto con los
 - **THEN** aparece "¡Tablero limpio!" junto a los puntos ganados
 
 #### Scenario: Colocación sin líneas
-- **WHEN** una colocación no elimina líneas
+- **WHEN** una colocación no elimina líneas ni da puntos de fantasía
 - **THEN** no aparece ningún texto flotante
+
+#### Scenario: Romper un Golem
+- **WHEN** una colocación rompe un Golem agrietado
+- **THEN** aparece "+150" junto a la celda donde estaba el Golem
 
 ### Requirement: Vibración al eliminar líneas
 En los dispositivos que pueden vibrar, cada colocación que elimine al menos una fila o columna SHALL producir una única vibración corta, de como máximo 0,1 segundos. La vibración SHALL ser igual sin importar cuántas líneas se eliminen a la vez. Las colocaciones que no eliminan líneas, las piezas soltadas en una posición inválida y las pantallas de menú, pausa y fin de partida no SHALL producir vibración. En los dispositivos sin vibración, el juego SHALL funcionar igual, sin errores.
@@ -110,3 +114,21 @@ En los dispositivos que pueden vibrar, cada colocación que elimine al menos una
 #### Scenario: Dispositivo sin vibración
 - **WHEN** se juega en el PC o en un navegador sin soporte de vibración y se eliminan líneas
 - **THEN** no ocurre ninguna vibración, no aparece ningún error y el resto de la respuesta (animación y textos) se muestra igual
+
+### Requirement: Previsualización de hechizos
+Mientras se arrastra un hechizo sobre una celda donde se puede usar, SHALL resaltarse la zona a la que afectará: el 3x3 de la Bomba, la fila o columna del Rayo, todas las criaturas en el caso de la Escarcha, o la criatura de Purificar. Sobre una celda donde no se puede usar no SHALL resaltarse nada.
+
+#### Scenario: Arrastrar la Bomba
+- **WHEN** el jugador arrastra la Bomba sobre la celda (4,4)
+- **THEN** se resaltan las celdas de (3,3) a (5,5)
+
+#### Scenario: Purificar sobre una celda vacía
+- **WHEN** el jugador arrastra Purificar sobre una celda sin criatura
+- **THEN** no se resalta nada
+
+### Requirement: Golpes visibles
+En el modo fantasía, cada golpe a una criatura o a la piedra que no la vence SHALL verse con una animación breve, y su nuevo estado (por ejemplo, agrietado) SHALL quedar visible en su celda.
+
+#### Scenario: Golem agrietado
+- **WHEN** una línea golpea a un Golem intacto
+- **THEN** el Golem se sacude brevemente y desde entonces se ve agrietado

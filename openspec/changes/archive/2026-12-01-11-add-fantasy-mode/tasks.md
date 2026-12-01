@@ -50,7 +50,7 @@ Comando para ejecutar todos los tests headless (se usa en muchas tareas):
 - [x] 8.4 Animación paso a paso: `scripts/ui/effects_layer.gd` recorre la lista de pasos de cada jugada (líneas, runas, golpes con sacudida, petrificar, Limo que crece, criaturas que aparecen, mordisco del mímico) uno detrás de otro, con los textos flotantes de puntos de fantasía junto a su celda. La animación no impide la siguiente jugada. Verificar con un test de que una cadena Cruz → Fuego crea sus efectos en orden y de que se puede arrastrar durante la animación, y con F5 que una cadena se entiende al verla
 - [x] 8.5 Tarjetas de la primera vez: una capa nueva en `scenes/game.tscn` que muestra el nombre, el dibujo y una frase de cada criatura, hechizo o runa la primera vez que aparece, se cierra con un toque y lo apunta en `SaveService.fantasy_seen`. Verificar con tests: el primer Reloj muestra su tarjeta y el segundo no; tocar la tarjeta la cierra; tras reabrir la app no vuelve a salir
 - [x] 8.7 Leyenda: una pantalla con las 14 casillas especiales (4 criaturas, mímico, piedra, 4 hechizos y 4 runas) con su dibujo, nombre y frase, agrupadas, que reutiliza los textos y dibujos de las tarjetas. Botón "Leyenda" en el menú principal y en la pausa de las partidas de fantasía; se cierra volviendo a donde se estaba. Verificar con tests: desde el menú se abre y muestra las 14; desde la pausa de una partida de fantasía se abre y al cerrarla sigue la pausa con la partida intacta; en una partida sin fantasía la pausa no tiene el botón. Y con una captura que se lee bien
-- [ ] 8.6 Comprobar con F5 una partida de fantasía completa en Neón: aparecen Golem y Cofre al principio y luego Limo y Reloj, los hechizos se guardan y se usan, las runas se encadenan, se pierde y se ve el récord de fantasía, y "Continuar" restaura todo. Anotar los números de la rampa que convenga ajustar
+- [x] 8.6 Comprobar con F5 una partida de fantasía completa en Neón: aparecen Golem y Cofre al principio y luego Limo y Reloj, los hechizos se guardan y se usan, las runas se encadenan, se pierde y se ve el récord de fantasía, y "Continuar" restaura todo. Anotar los números de la rampa que convenga ajustar
 
 ## 9. Dibujos de los otros estilos
 
@@ -62,7 +62,7 @@ Comando para ejecutar todos los tests headless (se usa en muchas tareas):
 ## 10. Cierre
 
 - [x] 10.1 Actualizar `README.md` (modo fantasía: criaturas, hechizos, runas, hueco mágico y tarjetas; récords en `bests`, `fantasy_enabled` y `fantasy_seen` en `profile.json`; objeto `"fantasy"` en `current_game.json`). Ejecutar todos los tests headless y verificar que pasan
-- [ ] 10.2 Exportar la APK de depuración, instalarla en el móvil sin desinstalar (comprobar que los récords 46343 y 41393 se conservan) y jugar varias partidas de fantasía con el dedo. Ajustar las constantes de la rampa y las frecuencias si resulta imposible o demasiado fácil
+- [x] 10.2 Exportar la APK de depuración, instalarla en el móvil sin desinstalar (comprobar que los récords 46343 y 41393 se conservan) y jugar varias partidas de fantasía con el dedo. Ajustar las constantes de la rampa y las frecuencias si resulta imposible o demasiado fácil
 
 ## Workflow follow-up
 

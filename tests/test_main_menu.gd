@@ -31,7 +31,8 @@ func test_contenido_del_menu() -> void:
 	assert_eq(logo.text, "RompeBloques")
 	assert_eq(logo.letter_count(), "RompeBloques".length(), "una letra por bloque")
 	assert_eq(logo.get_index(), 0, "el logo va arriba del todo")
-	assert_eq(menu.best_label.text, "Récord: 0")
+	assert_eq(menu.best_label.text, "0", "el récord es solo el número")
+	assert_eq((menu.get_node("%BestIcon") as IconView).icon_id, "crown", "con la corona delante")
 	assert_eq(menu.play_button.text, "Jugar")
 	assert_eq(menu.swatches().size(), 5, "5 estilos en el selector")
 	_close()
@@ -194,7 +195,7 @@ func test_el_menu_muestra_el_record() -> void:
 	SaveService.bests["classic"] = 1234
 	_main.show_menu()
 	await tree.process_frame
-	assert_eq(_menu().best_label.text, "Récord: 1234")
+	assert_eq(_menu().best_label.text, "1234")
 	_close()
 
 
@@ -208,7 +209,7 @@ func test_el_interruptor_arranca_como_en_el_perfil() -> void:
 	SaveService.save_profile()
 	await _open()
 	assert_true(_menu().rotation_switch.button_pressed, "activado como se dejó")
-	assert_eq(_menu().best_label.text, "Récord: 700", "récord del modo con giro")
+	assert_eq(_menu().best_label.text, "700", "récord del modo con giro")
 	_close()
 
 
@@ -225,12 +226,12 @@ func test_cambiar_el_interruptor_cambia_el_record_y_lo_guarda() -> void:
 	SaveService.bests["rotation"] = 700
 	SaveService.save_profile()
 	await _open()
-	assert_eq(_menu().best_label.text, "Récord: 2000")
+	assert_eq(_menu().best_label.text, "2000")
 	_menu().rotation_switch.button_pressed = true   # emite "toggled", como al tocarlo
-	assert_eq(_menu().best_label.text, "Récord: 700", "récord del modo con giro")
+	assert_eq(_menu().best_label.text, "700", "récord del modo con giro")
 	assert_true(SaveService.read_json(SaveService.profile_path())["rotation_enabled"], "guardado en el perfil")
 	_menu().rotation_switch.button_pressed = false
-	assert_eq(_menu().best_label.text, "Récord: 2000", "récord del clásico")
+	assert_eq(_menu().best_label.text, "2000", "récord del clásico")
 	assert_false(SaveService.read_json(SaveService.profile_path())["rotation_enabled"])
 	_close()
 
@@ -271,13 +272,13 @@ func test_los_cuatro_records_segun_los_interruptores() -> void:
 	SaveService.bests = {"classic": 100, "rotation": 200, "fantasy": 300, "fantasy_rotation": 400}
 	SaveService.save_profile()
 	await _open()
-	assert_eq(_menu().best_label.text, "Récord: 100", "clásico")
+	assert_eq(_menu().best_label.text, "100", "clásico")
 	_menu().fantasy_switch.button_pressed = true
-	assert_eq(_menu().best_label.text, "Récord: 300", "fantasía")
+	assert_eq(_menu().best_label.text, "300", "fantasía")
 	_menu().rotation_switch.button_pressed = true
-	assert_eq(_menu().best_label.text, "Récord: 400", "fantasía con giro")
+	assert_eq(_menu().best_label.text, "400", "fantasía con giro")
 	_menu().fantasy_switch.button_pressed = false
-	assert_eq(_menu().best_label.text, "Récord: 200", "con giro")
+	assert_eq(_menu().best_label.text, "200", "con giro")
 	assert_false(SaveService.read_json(SaveService.profile_path())["fantasy_enabled"], "guardado en el perfil")
 	_close()
 
@@ -356,6 +357,25 @@ func test_pausa_y_seguir_jugando_deja_todo_igual() -> void:
 	_close()
 
 
+func test_tarjeta_de_pausa() -> void:
+	await _play()
+	_game().state.score.score = 5678
+	_game().pause_button.pressed.emit()
+	assert_eq(_game().pause_score_label.text, "5678", "la tarjeta muestra la puntuación")
+	assert_true(_game().pause_card is StyledPanel, "la pausa es una tarjeta")
+	assert_eq(_game().resume_button.icon_id, "play")
+	assert_eq(_game().legend_button.icon_id, "book")
+	assert_eq(_game().exit_button.icon_id, "home")
+	assert_true(_game().pause_layer.modulate.a < 1.0, "aparece con un fundido")
+	# La animación corre con el juego en pausa y termina.
+	await tree.create_timer(GameController.CARD_TIME + 0.15).timeout
+	assert_true(tree.paused, "el juego sigue en pausa")
+	assert_eq(_game().pause_layer.modulate.a, 1.0, "el fundido termina")
+	assert_eq(_game().pause_card.scale, Vector2.ONE, "el zoom termina")
+	_game().resume_button.pressed.emit()
+	_close()
+
+
 func test_salir_al_menu_desde_la_pausa() -> void:
 	await _play()
 	_game().pause_button.pressed.emit()
@@ -375,7 +395,7 @@ func test_el_record_sobrevive_al_volver_al_menu() -> void:
 	_game().pause_button.pressed.emit()
 	_game().exit_button.pressed.emit()
 	await tree.process_frame
-	assert_eq(_menu().best_label.text, "Récord: %d" % best)
+	assert_eq(_menu().best_label.text, str(best))
 	# Y la partida siguiente arranca con ese récord.
 	_menu().play_button.pressed.emit()
 	await tree.process_frame
@@ -392,7 +412,7 @@ func test_boton_menu_en_fin_de_partida_con_record_actualizado() -> void:
 	_game().game_over_menu_button.pressed.emit()
 	await tree.process_frame
 	assert_true(_main.current_screen is MenuController)
-	assert_eq(_menu().best_label.text, "Récord: 1", "récord actualizado")
+	assert_eq(_menu().best_label.text, "1", "récord actualizado")
 	_close()
 
 
@@ -408,7 +428,7 @@ func test_jugar_otra_vez_usa_el_estilo_del_menu() -> void:
 	StyleManager.current = StyleManager.get_style("wood")
 	_end_game_with_one_point()
 	# ...y al pulsar "Jugar otra vez" vuelve al elegido en el menú.
-	(_game().get_node("GameOverLayer/Center/Box/PlayAgainButton") as Button).pressed.emit()
+	(_game().get_node("%PlayAgainButton") as Button).pressed.emit()
 	await tree.process_frame
 	assert_eq(StyleManager.current.id, "pastel")
 	assert_false(_game().game_over_layer.visible)

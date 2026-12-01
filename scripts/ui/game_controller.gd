@@ -15,16 +15,24 @@ signal menu_requested
 
 ## Margen mínimo alrededor del contenido (igual que en game.tscn).
 const BASE_MARGIN: int = 24
+## Aparición de las tarjetas de pausa y fin de partida: duración y escala de
+## partida del zoom.
+const CARD_TIME: float = 0.2
+const CARD_START_SCALE: float = 0.9
+## Lo que tarda la puntuación final en contar desde 0 en el fin de partida.
+const FINAL_COUNT_TIME: float = 0.8
 
 # @onready: la variable se rellena justo antes de _ready(), cuando los nodos
 # hijos ya existen. "$Ruta/Al/Nodo" busca un nodo hijo por su ruta.
 @onready var board_view: BoardView = $Margin/Layout/BoardArea/BoardView
 @onready var tray_view: TrayView = $Margin/Layout/TrayArea/TrayView
-@onready var hud_view: HudView = $Margin/Layout/HudArea/Hud
+@onready var hud_view: HudView = $Margin/Layout/Hud
 @onready var effects_layer: EffectsLayer = $EffectsLayer
 @onready var transition: StyleTransition = $TransitionLayer
 @onready var game_over_layer: Control = $GameOverLayer
-@onready var play_again_button: Button = $GameOverLayer/Center/Box/PlayAgainButton
+@onready var play_again_button: Button = %PlayAgainButton
+@onready var game_over_card: Control = %GameOverCard
+@onready var final_crown: IconView = %FinalCrown
 @onready var final_score_label: Label = %FinalScoreLabel
 @onready var final_best_label: Label = %FinalBestLabel
 @onready var new_best_label: Label = %NewBestLabel
@@ -35,6 +43,8 @@ const BASE_MARGIN: int = 24
 @onready var exit_button: Button = %ExitButton
 @onready var first_time_layer: FirstTimeLayer = %FirstTimeLayer
 @onready var legend_button: Button = %LegendButton
+@onready var pause_card: Control = %PauseCard
+@onready var pause_score_label: Label = %PauseScoreLabel
 
 ## Leyenda del modo fantasía, encima de la pausa (se crea en _ready).
 var legend: FantasyLegend
@@ -110,6 +120,9 @@ func _ready() -> void:
 	legend = FantasyLegend.new()
 	pause_layer.add_child(legend)
 	legend_button.pressed.connect(legend.open)
+	# Las tarjetas crecen desde su centro en la animación de aparición.
+	pause_card.resized.connect(func() -> void: pause_card.pivot_offset = pause_card.size / 2.0)
+	game_over_card.resized.connect(func() -> void: game_over_card.pivot_offset = game_over_card.size / 2.0)
 
 	# Antes de cargar se pone el récord del clásico: las partidas guardadas
 	# antes de existir el modo con giro (las únicas a las que les pueden faltar
@@ -120,7 +133,12 @@ func _ready() -> void:
 		# Partida restaurada en el modo en que se empezó, sea cual sea el
 		# interruptor del menú. Ya se sabe su modo: se pone el récord de ese
 		# modo (nunca por debajo de los puntos) y se avisa al marcador.
-		state.score.best = maxi(SaveService.best_for(state.rotation_enabled, state.fantasy_enabled), state.score.score)
+		var saved_best: int = SaveService.best_for(state.rotation_enabled, state.fantasy_enabled)
+		state.score.best = maxi(saved_best, state.score.score)
+		# La puntuación guardada se pone de golpe: no se "gana" al continuar.
+		# Si ya igualaba el récord guardado, se batió: la corona sale ya.
+		hud_view.jump_to(state.score.score)
+		hud_view.begin(saved_best, state.score.score)
 		state.score_changed.emit(state.score.score, state.score.best, state.score.streak)
 		tray_view.enabled = true
 		_sync_fantasy()
@@ -151,6 +169,8 @@ func start_new_game() -> void:
 	# anterior hubiera cambiado de estilo al vaciar el tablero).
 	StyleManager.apply_selected()
 	state.new_game()
+	# El marcador apunta el récord de antes de jugar: batirlo saca la corona.
+	hud_view.begin(state.score.best)
 	_sync_fantasy()
 
 
@@ -197,12 +217,26 @@ func _sync_fantasy() -> void:
 	legend_button.visible = state.fantasy != null
 
 
-## Detiene la partida y muestra el menú de pausa.
+## Detiene la partida y muestra la tarjeta de pausa con la puntuación.
 func pause_game() -> void:
 	# paused = true congela todos los nodos salvo los de proceso "Always"
 	# (la capa de pausa), de modo que ni se arrastran piezas ni corren tweens.
 	get_tree().paused = true
-	pause_layer.show()
+	pause_score_label.text = str(state.score.score)
+	_show_card(pause_layer, pause_card)
+
+
+## Muestra una capa (pausa o fin de partida) con su tarjeta apareciendo con un
+## fundido y un pequeño zoom desde CARD_START_SCALE. El Tween se crea desde la
+## propia capa: así corre aunque el juego esté en pausa si la capa es "Always".
+func _show_card(layer: Control, card: Control) -> void:
+	layer.show()
+	layer.modulate.a = 0.0
+	card.scale = Vector2.ONE * CARD_START_SCALE
+	var tween := layer.create_tween().set_parallel(true)
+	tween.tween_property(layer, "modulate:a", 1.0, CARD_TIME)
+	tween.tween_property(card, "scale", Vector2.ONE, CARD_TIME) \
+		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func resume_game() -> void:
@@ -226,12 +260,33 @@ func _on_placed(result: Dictionary) -> void:
 	transition.play()              # ...y la foto se desvanece sobre el nuevo.
 
 
+## Tarjeta de fin de partida: la puntuación cuenta desde 0 hasta la final y,
+## si es nuevo récord, la corona cae sobre el récord con un destello.
 func _on_game_over(score: int, best: int, is_new_best: bool) -> void:
 	tray_view.enabled = false
-	final_score_label.text = str(score)
-	final_best_label.text = "Récord: %d" % best
+	final_best_label.text = str(best)
 	new_best_label.visible = is_new_best
-	game_over_layer.show()
+	final_crown.modulate = Color.WHITE
+	final_crown.scale = Vector2.ONE
+	_show_card(game_over_layer, game_over_card)
+	var tween := game_over_layer.create_tween()
+	final_score_label.text = "0"
+	# tween_method llama a la función con los valores intermedios (enteros).
+	tween.tween_method(func(value: int) -> void: final_score_label.text = str(value),
+		0, score, FINAL_COUNT_TIME).set_delay(CARD_TIME)
+	if is_new_best:
+		# La corona cae grande y brillante (modulate por encima de 1 aclara)
+		# y se asienta con un rebote cuando la puntuación termina de contar.
+		final_crown.pivot_offset = final_crown.custom_minimum_size / 2.0
+		final_crown.scale = Vector2.ONE * 2.5
+		final_crown.modulate = Color(1, 1, 1, 0)
+		# Va a la vez que la cuenta (otro Tween), justo tras aparecer la tarjeta.
+		var crown_tween := game_over_layer.create_tween()
+		crown_tween.tween_interval(CARD_TIME)
+		crown_tween.tween_property(final_crown, "modulate", Color(2, 2, 2, 1), 0.15)
+		crown_tween.tween_property(final_crown, "scale", Vector2.ONE, 0.45) \
+			.set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		crown_tween.tween_property(final_crown, "modulate", Color.WHITE, 0.3)
 
 
 ## Botón atrás de Android (o Esc en el PC). Devuelve true si lo gestiona:

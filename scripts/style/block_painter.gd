@@ -16,6 +16,10 @@ extends RefCounted
 ## Reutilizarla evita crear 64 objetos nuevos en cada repintado.
 static var _box: StyleBoxFlat = StyleBoxFlat.new()
 
+## Cuánto se acercan las celdas vacías al color del tablero (0 = nada, 1 =
+## iguales) en los estilos de celdas lisas, para que no compitan con los bloques.
+const EMPTY_CELL_BLEND: float = 0.3
+
 
 # --- Fondo --------------------------------------------------------------
 
@@ -97,36 +101,57 @@ static func _draw_planks(canvas: CanvasItem, rect: Rect2, style: ArtStyle) -> vo
 
 ## Pinta la base del tablero (detrás de las 64 celdas). "corner" es el radio
 ## de las esquinas en píxeles (los estilos que no son redondeados lo ignoran).
+## Como el tablero ya no va dentro de un panel, cada estilo le pone un marco
+## propio que lo separa del fondo.
 static func draw_board(canvas: CanvasItem, rect: Rect2, style: ArtStyle, corner: float) -> void:
 	match style.painter:
 		ArtStyle.Painter.NEON:
-			# Marco fino brillante alrededor del tablero oscuro.
+			# Halo ancho y tenue, y encima un filo brillante, como un tubo de neón.
 			var glow := style.accent_color
-			glow.a = 0.25
+			glow.a = 0.1
+			_round_rect(canvas, rect.grow(10.0), glow, corner + 10.0)
+			glow.a = 0.3
 			_round_rect(canvas, rect.grow(4.0), glow, corner + 4.0)
 			_round_rect(canvas, rect, style.board_color, corner)
+			var edge := style.accent_color
+			edge.a = 0.7
+			canvas.draw_rect(rect.grow(2.0), edge, false, 2.0)
 		ArtStyle.Painter.PASTEL:
-			_round_rect(canvas, rect, style.board_color, corner * 1.6)
+			# Una placa clara con sombra suave debajo, como una tarjeta de papel.
+			var radius: float = corner * 1.6
+			_round_rect(canvas, Rect2(rect.position + Vector2(0, 8), rect.size).grow(8.0), Color(0, 0, 0, 0.06), radius + 8.0)
+			_round_rect(canvas, rect.grow(8.0), style.board_color.lightened(0.6), radius + 8.0)
+			_round_rect(canvas, rect, style.board_color, radius)
 		ArtStyle.Painter.PIXEL:
-			# Borde cuadrado de dos tonos y sin esquinas redondeadas.
+			# Borde cuadrado de tres tonos (contorno oscuro, luz y sombra) y sin
+			# esquinas redondeadas.
+			canvas.draw_rect(rect.grow(9.0), style.board_color.darkened(0.6))
 			canvas.draw_rect(rect.grow(6.0), style.board_color.lightened(0.35))
 			canvas.draw_rect(rect.grow(3.0), style.board_color.darkened(0.4))
 			canvas.draw_rect(rect, style.board_color)
 		ArtStyle.Painter.WOOD:
-			# Marco de madera con bisel.
+			# Marco de madera gruesa con bisel: sombra, marco y un filo de luz.
 			var frame := style.board_color.lightened(0.15)
-			_round_rect(canvas, rect.grow(8.0), frame.darkened(0.4), corner)
-			_round_rect(canvas, rect.grow(5.0), frame, corner)
+			_round_rect(canvas, Rect2(rect.position + Vector2(0, 5), rect.size).grow(12.0), Color(0, 0, 0, 0.25), corner + 4.0)
+			_round_rect(canvas, rect.grow(12.0), frame.darkened(0.45), corner + 4.0)
+			_round_rect(canvas, rect.grow(9.0), frame, corner + 2.0)
+			_round_rect(canvas, rect.grow(3.0), frame.lightened(0.25), corner)
 			_round_rect(canvas, rect, style.board_color, corner * 0.6)
 		ArtStyle.Painter.JELLY:
-			var shadow := Color(0, 0, 0, 0.12)
-			_round_rect(canvas, Rect2(rect.position + Vector2(0, 6), rect.size), shadow, corner * 2.5)
-			_round_rect(canvas, rect, style.board_color, corner * 2.5)
+			# Borde blanco brillante, como el de un táper de gominolas, y sombra.
+			var radius: float = corner * 2.5
+			_round_rect(canvas, Rect2(rect.position + Vector2(0, 8), rect.size).grow(6.0), Color(0, 0, 0, 0.12), radius + 6.0)
+			_round_rect(canvas, rect.grow(6.0), Color(1, 1, 1, 0.85), radius + 6.0)
+			_round_rect(canvas, rect, style.board_color, radius)
 
 
 ## Pinta una celda vacía.
 static func draw_empty_cell(canvas: CanvasItem, rect: Rect2, style: ArtStyle) -> void:
 	var color := style.empty_cell_color
+	# Las celdas vacías tienen que ser más discretas que los bloques: en los
+	# estilos de celdas lisas se acercan un poco al color del tablero.
+	if style.painter in [ArtStyle.Painter.NEON, ArtStyle.Painter.PASTEL, ArtStyle.Painter.JELLY]:
+		color = color.lerp(style.board_color, EMPTY_CELL_BLEND)
 	match style.painter:
 		ArtStyle.Painter.NEON:
 			_round_rect(canvas, rect, color, rect.size.x * 0.1)

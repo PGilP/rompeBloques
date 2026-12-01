@@ -107,13 +107,15 @@ scenes/              Escenas (.tscn): árboles de nodos que forman cada pantalla
   effects/           Efectos reutilizables (celda eliminada, texto flotante)
   debug/             Escenas solo para desarrollo (style_gallery.tscn: muestrario de estilos, con todo lo del modo fantasía)
   main.tscn          Contenedor: al arrancar carga lo guardado, muestra el menú y cambia entre menú y partida
-  menu.tscn          Menú principal: logo de bloques, lluvia de bloques de fondo, récord, botones Continuar (solo con partida guardada) y Jugar, y selector de estilo
-  game.tscn          Pantalla de juego: marcador (HudArea), tablero (BoardArea), bandeja (TrayArea), pausa y fin de partida
+  menu.tscn          Menú principal: logo de bloques, lluvia de bloques de fondo, corona con el récord, botones Continuar (solo con partida guardada) y Jugar, y selector de estilo
+  game.tscn          Pantalla de juego: cabecera (TopBar), puntuación (Hud), tablero (BoardArea), bandeja (TrayArea) y las tarjetas de pausa y fin de partida
 styles/              Un recurso .tres por estilo artístico (colores editables desde el Inspector)
-scripts/style/       Estilos: ArtStyle (datos), BlockPainter (dibujo por estilo) y StyleManager (autoload)
+scripts/style/       Estilos: ArtStyle (datos), los pintores (dibujo por estilo) y StyleManager (autoload)
   art_style.gd       Recurso con los colores y el tipo de pintor de un estilo
   block_painter.gd   Dibuja fondo, tablero, celdas y bloques según el estilo
   fantasy_painter.gd Dibuja criaturas, piedra, hechizos y runas del modo fantasía, a la manera de cada estilo
+  icon_painter.gd    Dibuja los iconos de la interfaz (corona, pausa, play, libro, casa y flecha circular), a la manera de cada estilo
+  stroke_painter.gd  Trazos (líneas, aros, puntos y discos) a la manera de cada estilo; los usan los otros dos pintores
   style_manager.gd   Autoload: estilo actual, estilo elegido en el menú, desbloqueos y cambio al azar
 scripts/save/        Guardado en disco
   save_service.gd    Autoload SaveService: lee y escribe profile.json y current_game.json, y autoguarda la partida
@@ -135,7 +137,8 @@ scripts/ui/          Scripts de los nodos que dibujan y reciben toques
   rain_field.gd      Posiciones y movimiento de los bloques que caen (sin dibujar; se prueba con tests)
   style_swatch.gd    Casilla del selector (muestra del estilo o candado; la seleccionada late)
   game_controller.gd Conecta GameState con las vistas, la pausa y el cambio de estilo (va en el nodo raíz de game.tscn)
-  hud_view.gd        Marcador: récord, puntuación y racha
+  hud_view.gd        Marcador: récord con la corona, puntuación (cuenta y salta al sumar) y racha; corona junto a la puntuación al batir el récord
+  icon_view.gd       Un icono de la interfaz (nodo Control) que se repinta al cambiar de estilo
   board_view.gd      Dibuja la cuadrícula y las celdas ocupadas
   tray_view.gd       Bandeja de 3 piezas (y hueco mágico en fantasía), arrastrar/soltar y tocar para girar
   piece_view.gd      Dibuja una pieza
@@ -146,7 +149,7 @@ scripts/ui/          Scripts de los nodos que dibujan y reciben toques
   cleared_cell.gd    Celda que se encoge y suelta partículas al eliminarse
   floating_text.gd   Texto que sube y se desvanece (puntos, combo, tablero limpio)
   style_background.gd Fondo de pantalla que se pinta con el estilo actual
-  styled_label.gd, styled_panel.gd, styled_button.gd, styled_switch.gd  Textos, paneles, botones e interruptores que toman sus colores del estilo
+  styled_label.gd, styled_panel.gd, styled_button.gd, styled_switch.gd  Textos, paneles, botones (con icono opcional, `icon_id`) e interruptores que toman sus colores del estilo
   style_transition.gd Foto de la pantalla que se desvanece al cambiar de estilo
   style_gallery.gd   Muestrario de desarrollo con todos los estilos
 tests/               Tests headless
@@ -165,13 +168,14 @@ openspec/            Especificaciones y changes
   - `Background` (Control con `style_background.gd`): dibuja el fondo del estilo actual.
   - `Margin` (MarginContainer): deja 24 px de margen alrededor.
     - `Layout` (VBoxContainer): apila a sus hijos de arriba abajo.
-      - `HudArea`: zona del marcador, 160 px de alto.
+      - `TopBar`: cabecera sin panel, con la corona y el récord a la izquierda y el botón de pausa (solo icono) a la derecha.
+      - `Hud` (`hud_view.gd`): la puntuación grande, justo encima del tablero, y la racha debajo. A su izquierda hay una corona que solo se ve tras batir el récord (y un hueco igual a la derecha para que el número quede centrado).
       - `BoardArea` (AspectRatioContainer): se queda con el espacio sobrante y obliga a su hijo a ser cuadrado.
         - `BoardView`: dibuja la cuadrícula (`scripts/ui/board_view.gd`).
-      - `TrayArea`: zona de la bandeja de piezas, 260 px de alto.
+      - `TrayArea`: zona de la bandeja de piezas, 260 px de alto, sin panel: `TrayView` dibuja una sombra bajo cada pieza y, en fantasía, el hueco mágico como un círculo con un aura que late si guarda un hechizo.
   - `TransitionLayer`: capa donde se desvanece la foto al cambiar de estilo.
   - `EffectsLayer`: animaciones y textos flotantes.
-  - `GameOverLayer` y `PauseLayer`: pantallas de fin de partida y de pausa (la de pausa funciona aunque el juego esté parado).
+  - `GameOverLayer` y `PauseLayer`: fondo oscuro y una tarjeta (`GameOverCard`, `PauseCard`) que aparece con un fundido y un pequeño zoom. La pausa muestra la puntuación y funciona aunque el juego esté parado; el fin de partida cuenta la puntuación desde 0 y, con nuevo récord, la corona cae con un destello.
   - `FirstTimeLayer`: tarjetas de la primera vez del modo fantasía (su contenido lo crea `first_time_layer.gd`).
 
 La resolución de diseño es 720x1280 y Godot la escala a la pantalla real. En pantallas más alargadas, el espacio extra va al `BoardArea` y el tablero se queda centrado.

@@ -7,11 +7,11 @@ Define el menú principal (empezar partida, ver el récord y elegir el estilo in
 ## Requirements
 
 ### Requirement: Contenido del menú principal
-El menú principal SHALL mostrar el nombre del juego como un logo formado por bloques, el récord del modo elegido en el interruptor, un botón "Jugar", el interruptor "Girar piezas" y el selector de estilo inicial. Cada letra del logo SHALL ir dentro de un bloque dibujado con el estilo seleccionado. Su fondo SHALL usar el estilo seleccionado.
+El menú principal SHALL mostrar el nombre del juego como un logo formado por bloques, el récord de la combinación de modos elegida en los interruptores, un botón "Jugar", los interruptores "Girar piezas" y "Modo fantasía", un botón "Leyenda" que abre la leyenda del modo fantasía, y el selector de estilo inicial. Cada letra del logo SHALL ir dentro de un bloque dibujado con el estilo seleccionado. Su fondo SHALL usar el estilo seleccionado.
 
 #### Scenario: Abrir el menú
 - **WHEN** se muestra el menú principal
-- **THEN** se ven el nombre "RompeBloques" formado por bloques con una letra cada uno, el récord, el botón "Jugar", el interruptor "Girar piezas" y el selector de estilo
+- **THEN** se ven el nombre "RompeBloques" formado por bloques con una letra cada uno, el récord, el botón "Jugar", los interruptores "Girar piezas" y "Modo fantasía", el botón "Leyenda" y el selector de estilo
 
 #### Scenario: Logo con el estilo seleccionado
 - **WHEN** el jugador selecciona otro estilo desbloqueado en el selector
@@ -29,7 +29,7 @@ El selector SHALL mostrar los 5 estilos. Los desbloqueados SHALL poder seleccion
 - **THEN** la selección no cambia
 
 ### Requirement: Empezar partida desde el menú
-Al pulsar "Jugar" SHALL empezar una partida nueva con el estilo seleccionado y en el modo marcado en el interruptor "Girar piezas".
+Al pulsar "Jugar" SHALL empezar una partida nueva con el estilo seleccionado y en la combinación de modos marcada en los interruptores "Girar piezas" y "Modo fantasía".
 
 #### Scenario: Pulsar Jugar
 - **WHEN** el jugador pulsa "Jugar"
@@ -43,19 +43,23 @@ Al pulsar "Jugar" SHALL empezar una partida nueva con el estilo seleccionado y e
 - **WHEN** el interruptor "Girar piezas" está desactivado y el jugador pulsa "Jugar"
 - **THEN** empieza una partida nueva en el modo clásico, en la que tocar una pieza no la gira
 
+#### Scenario: Jugar en fantasía
+- **WHEN** el interruptor "Modo fantasía" está activado y el jugador pulsa "Jugar"
+- **THEN** empieza una partida nueva de fantasía, con el hueco mágico en la bandeja
+
 ### Requirement: Interruptor de giro
-El menú principal SHALL tener, junto al botón "Jugar", un interruptor "Girar piezas" que el jugador puede activar o desactivar. Activado significa modo con giro; desactivado, modo clásico. Al cambiarlo, el récord mostrado en el menú SHALL pasar a ser el del modo elegido. El interruptor no SHALL afectar a una partida guardada.
+El menú principal SHALL tener, junto al botón "Jugar", un interruptor "Girar piezas" que el jugador puede activar o desactivar. Activado significa modo con giro; desactivado, modo clásico. Al cambiarlo, el récord mostrado en el menú SHALL pasar a ser el de la combinación de modos elegida. El interruptor no SHALL afectar a una partida guardada.
 
 #### Scenario: Activar el giro
-- **WHEN** el jugador activa "Girar piezas" en el menú
+- **WHEN** el jugador activa "Girar piezas" en el menú con "Modo fantasía" desactivado
 - **THEN** el interruptor se ve activado y el menú muestra el récord del modo con giro
 
 #### Scenario: Desactivar el giro
-- **WHEN** el jugador desactiva "Girar piezas"
+- **WHEN** el jugador desactiva "Girar piezas" con "Modo fantasía" desactivado
 - **THEN** el menú muestra el récord del modo clásico
 
 ### Requirement: Volver al menú
-La pantalla de juego SHALL tener un botón de pausa que muestre las opciones "Seguir jugando" y "Salir al menú". La pantalla de fin de partida SHALL tener además un botón "Menú".
+La pantalla de juego SHALL tener un botón de pausa, dibujado como un icono de dos barras, que muestre una tarjeta de pausa con la puntuación actual y las opciones "Seguir jugando" y "Salir al menú" (y "Leyenda" en las partidas de fantasía), cada una con su icono (play, casa y libro) y su texto. La tarjeta SHALL aparecer con un fundido y un pequeño zoom. La pantalla de fin de partida SHALL tener además un botón "Menú".
 
 #### Scenario: Pausa y seguir
 - **WHEN** el jugador pulsa pausa y después "Seguir jugando"
@@ -68,6 +72,10 @@ La pantalla de juego SHALL tener un botón de pausa que muestre las opciones "Se
 #### Scenario: Menú desde el fin de partida
 - **WHEN** el jugador pulsa "Menú" en la pantalla de fin de partida
 - **THEN** se muestra el menú principal con el récord actualizado
+
+#### Scenario: Tarjeta de pausa
+- **WHEN** el jugador pulsa pausa con 5678 puntos
+- **THEN** se muestra una tarjeta con "Pausa", la puntuación 5678 y los botones con su icono
 
 ### Requirement: Fondo animado del menú
 Detrás del contenido del menú SHALL caer despacio y de forma continua un pequeño número de bloques sueltos, tenues y dibujados con el estilo seleccionado. No SHALL dificultar la lectura de los textos ni tapar los botones. Al cambiar de estilo, los bloques SHALL pasar a dibujarse con el nuevo. Cuando el menú no está en pantalla, la animación no SHALL seguir ejecutándose.
@@ -109,3 +117,25 @@ El botón "Jugar" SHALL crecer y decrecer muy suavemente en bucle mientras el me
 #### Scenario: Brillo de la selección
 - **WHEN** el jugador selecciona un estilo
 - **THEN** el brillo pasa al nuevo estilo seleccionado y el anterior deja de brillar
+
+### Requirement: Interruptor de fantasía
+El menú principal SHALL tener, junto al interruptor "Girar piezas", un interruptor "Modo fantasía" que el jugador puede activar o desactivar. Los dos interruptores SHALL ser independientes. Al cambiar cualquiera de ellos, el récord mostrado en el menú SHALL pasar a ser el de la combinación de modos elegida. El interruptor no SHALL afectar a una partida guardada.
+
+#### Scenario: Activar la fantasía
+- **WHEN** el jugador activa "Modo fantasía" con "Girar piezas" desactivado
+- **THEN** el interruptor se ve activado y el menú muestra el récord del modo fantasía sin giro
+
+#### Scenario: Combinar los dos
+- **WHEN** el jugador tiene activados "Modo fantasía" y "Girar piezas"
+- **THEN** el menú muestra el récord del modo fantasía con giro
+
+### Requirement: Récord del menú con corona
+El récord del menú principal SHALL mostrarse con el icono de la corona seguido del número, en lugar del texto "Récord: N". La corona SHALL dibujarse con el estilo seleccionado.
+
+#### Scenario: Récord con corona
+- **WHEN** se muestra el menú con un récord de 1234
+- **THEN** se ve la corona y "1234", sin la palabra "Récord"
+
+#### Scenario: Cambiar de combinación
+- **WHEN** el jugador activa "Girar piezas" y el récord con giro es 700
+- **THEN** junto a la corona pasa a verse "700"

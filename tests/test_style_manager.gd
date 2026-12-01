@@ -159,3 +159,69 @@ func test_dibujos_de_fantasia_sin_errores() -> void:
 	await tree.process_frame
 	assert_eq(drawn[0], 5, "se dibujó todo en los 5 estilos")
 	canvas.free()
+
+
+func test_iconos_sin_errores() -> void:
+	# Los 6 iconos en cada estilo, a dos tamaños (botón y cabecera).
+	var canvas := Control.new()
+	canvas.size = Vector2(200, 200)
+	tree.root.add_child(canvas)
+	var drawn: Array[int] = [0]
+	canvas.draw.connect(func() -> void:
+		for style in StyleManager.all_styles():
+			for id in IconPainter.ICONS:
+				for side in [32.0, 96.0]:
+					IconPainter.draw_icon(canvas, Rect2(10, 10, side, side), id, style,
+						IconPainter.default_color(id, style))
+			drawn[0] += 1)
+	canvas.queue_redraw()
+	await tree.process_frame
+	await tree.process_frame
+	assert_eq(drawn[0], 5, "los 6 iconos se dibujan en los 5 estilos")
+	assert_eq(IconPainter.ICONS.size(), 6)
+	canvas.free()
+
+
+func test_icon_view_se_repinta_al_cambiar_de_estilo() -> void:
+	StyleManager.reset()
+	var icon := IconView.new()
+	icon.size = Vector2(64, 64)
+	tree.root.add_child(icon)
+	await tree.process_frame
+	await tree.process_frame
+	var before: int = icon.draw_count
+	assert_true(before > 0, "se dibuja al aparecer")
+	StyleManager.advance_style()
+	await tree.process_frame
+	await tree.process_frame
+	assert_true(icon.draw_count > before, "al cambiar de estilo se vuelve a dibujar")
+	icon.free()
+	StyleManager.reset()
+
+
+func test_boton_con_icono() -> void:
+	StyleManager.reset()
+	var plain := StyledButton.new()
+	plain.text = "Menú"
+	var with_icon := StyledButton.new()
+	with_icon.text = "Menú"
+	with_icon.icon_id = "home"
+	var only_icon := StyledButton.new()
+	only_icon.icon_id = "pause"
+	for button in [plain, with_icon, only_icon]:
+		button.size = Vector2(300, 100)
+		tree.root.add_child(button)
+	await tree.process_frame
+	await tree.process_frame
+	# Sin icono: el contenido no tiene margen extra (se ve como antes).
+	assert_eq(plain.get_theme_stylebox("normal").content_margin_left, -1.0, "sin icono, sin margen extra")
+	# Con icono y texto: hueco a la izquierda para el icono.
+	assert_true(with_icon.get_theme_stylebox("normal").content_margin_left > 0.0, "con icono, el texto deja sitio")
+	assert_eq(only_icon.get_theme_stylebox("normal").content_margin_left, -1.0, "solo icono: va centrado")
+	# Sigue siendo un botón normal.
+	var pressed: Array[int] = [0]
+	with_icon.pressed.connect(func() -> void: pressed[0] += 1)
+	with_icon.pressed.emit()
+	assert_eq(pressed[0], 1, "con icono sigue emitiendo pressed")
+	for button in [plain, with_icon, only_icon]:
+		button.free()
